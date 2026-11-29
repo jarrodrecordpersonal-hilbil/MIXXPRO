@@ -1,0 +1,404 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1">
+<meta name="theme-color" content="#090f11">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="description" content="Bourbon Games: a tap-through whiskey game prototype.">
+<title>Bourbon Games | The Table</title>
+<style>
+:root{--bg:#090e11;--panel:#102321;--felt:#0c2c27;--gold:#dfc084;--goldhi:#fff2c8;--muted:#a7b1ab;--white:#faf5e9;--stroke:rgba(219,183,114,.32);--safe-b:env(safe-area-inset-bottom,0px);--safe-t:env(safe-area-inset-top,0px);color-scheme:dark}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0;overflow:hidden;overscroll-behavior:none}
+body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif;color:var(--white);background:radial-gradient(ellipse at 50% 0%,#273a32,#090e11 65%);-webkit-font-smoothing:antialiased}
+button,input{font:inherit}button{touch-action:manipulation;cursor:pointer;-webkit-tap-highlight-color:transparent}button:disabled{opacity:.35;cursor:not-allowed}
+button:focus-visible,input:focus-visible{outline:2px solid var(--goldhi);outline-offset:3px}
+#root{height:100%;height:100dvh;display:grid;place-items:center;overflow:hidden}
+.shell{position:relative;height:100%;height:100dvh;width:100%;max-width:490px;display:flex;flex-direction:column;min-height:0;overflow:hidden;background:radial-gradient(ellipse at 54% 50%,#12362e 0%,#091411 49%,#080d10 100%);isolation:isolate}
+.shell:before{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;opacity:.5;background:repeating-linear-gradient(107deg,transparent 0 26px,rgba(255,255,255,.008) 27px 28px)}
+.shell:after{content:"";position:absolute;inset:12px;border:1px solid rgba(233,196,125,.14);border-radius:25px;z-index:-1;pointer-events:none}
+@media(min-width:680px){.shell{height:min(900px,96dvh);border-radius:26px;border:1px solid rgba(223,192,132,.45);box-shadow:0 20px 90px #000d,0 0 0 10px rgba(0,0,0,.1)}}
+.top{display:flex;align-items:center;justify-content:space-between;height:calc(62px + var(--safe-t));min-height:calc(62px + var(--safe-t));padding:calc(10px + var(--safe-t)) 24px 9px;gap:9px;z-index:3}
+.wordmark{display:flex;align-items:center;gap:10px;min-width:0}
+.monogram{width:37px;height:37px;flex:none;border-radius:50%;border:1px solid #d2ac64;color:#e9cf98;background:radial-gradient(circle,#344b37 3%,#0b1e19 60%);display:grid;place-items:center;font:700 17px Georgia,serif;box-shadow:0 0 0 3px rgba(223,192,132,.06),inset 0 0 0 3px #1b3028}
+.brandtext{font:700 17px/1.1 Georgia,serif;letter-spacing:.03em;white-space:nowrap}
+.brandtext span{display:block;font:700 8px/1.6 -apple-system,Arial,sans-serif;letter-spacing:.23em;color:#d6b270}
+.ghost-top{border:1px solid #6c695541;background:#17231f;color:#dfd2b7;border-radius:100px;min-height:35px;padding:7px 12px;font-size:11px;font-weight:700;white-space:nowrap}
+.content{display:flex;flex:1;min-height:0;overflow:hidden;padding:4px 21px 0}
+.frame{display:flex;flex-direction:column;width:100%;height:100%;min-height:0;gap:10px;overflow:hidden;animation:enter .23s ease-out}
+@keyframes enter{from{opacity:.6;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
+.eyebrow{font-size:10px;letter-spacing:.22em;text-transform:uppercase;font-weight:800;color:#d2b777}
+.headline{font:700 clamp(35px,8vw,48px)/1.01 Georgia,"Times New Roman",serif;letter-spacing:-.038em;margin:0}
+.headline em{font-style:normal;color:#ecd09b}
+.sub{color:#abbcb1;font-size:12px;line-height:1.4;margin:0}
+.center{text-align:center}
+.divider{height:1px;background:linear-gradient(90deg,transparent,#92784d 25%,#92784d 75%,transparent);opacity:.5;flex:none}
+.gold{color:var(--gold)}.muted{color:#aabbb2}
+.chip{border:1px solid rgba(219,183,114,.42);padding:6px 10px;border-radius:99px;color:var(--gold);background:#25362a;font-size:10px;font-weight:800;letter-spacing:.08em;white-space:nowrap}
+.panel{background:linear-gradient(140deg,rgba(29,53,43,.94),rgba(13,32,28,.92));border:1px solid var(--stroke);border-radius:19px;box-shadow:inset 0 1px 0 #ffffff08,0 10px 20px #0003}
+.ornate{position:relative;overflow:hidden}
+.ornate:after{content:"";position:absolute;inset:8px;pointer-events:none;border:1px solid rgba(214,176,108,.13);border-radius:13px}
+.btn{width:100%;min-height:58px;border-radius:12px;background:linear-gradient(180deg,#f5db9d,#c49650);border:1px solid #f6e2af;color:#1a201d;font-weight:900;font-size:15px;box-shadow:0 7px 20px rgba(0,0,0,.29),inset 0 1px #fff3d4;letter-spacing:.055em}
+.btn:active{transform:translateY(1px)}
+.btn.dark{background:linear-gradient(180deg,#29453b,#142e28);border-color:#7e8153;color:#f4e2bb;box-shadow:none}
+.btn.flat{background:#0d1f1c;border:1px solid #39574a;color:#e7dec9;box-shadow:none}
+.btn.small{min-height:46px;font-size:12px}
+.btn.mini{width:auto;min-height:37px;font-size:11px;padding:7px 16px}
+.actions{display:flex;gap:10px;flex:none}
+.actions>*{flex:1}
+.push{margin-top:auto}
+.foot{padding:5px 22px calc(12px + var(--safe-b));min-height:calc(54px + var(--safe-b));display:flex;align-items:center;justify-content:space-between;gap:10px;color:#899e96;font-size:10px;letter-spacing:.02em;z-index:3}
+.footer-link{background:none;border:none;color:#dac99f;font-size:11px;padding:9px 4px;font-weight:800}
+.star{text-shadow:0 0 22px rgba(224,182,86,.55);font-size:14px;color:#efcf86}
+.lobby{justify-content:flex-start;align-items:stretch;padding-top:4px}
+.hero{text-align:center;position:relative;flex:1;min-height:0;display:flex;flex-direction:column;justify-content:center;align-items:center;padding:10px 8px 8px}
+.hero .headline{font-size:clamp(42px,11vw,61px);margin:9px 0}
+.crest{width:128px;height:128px;max-height:21dvh;max-width:21dvh;min-width:76px;min-height:76px;border:1px solid #b58e48;border-radius:50%;display:grid;place-items:center;position:relative;background:radial-gradient(circle,#23443a 0,#11322b 45%,#091b18 70%);box-shadow:0 0 0 7px rgba(183,136,70,.08),0 0 60px #b48c4020,inset 0 0 0 8px #142d26}
+.crest:before{content:"";position:absolute;inset:10px;border:1px dashed rgba(238,205,147,.4);border-radius:50%}
+.crest b{font:700 58px Georgia,serif;color:var(--goldhi);text-shadow:0 2px 20px #bd904a44}
+.crest small{position:absolute;bottom:16px;font-size:9px;letter-spacing:.24em;color:#bba16b}
+.hero p{max-width:280px}
+.home-buttons{display:flex;flex-direction:column;gap:10px;flex:none;margin-bottom:5px}
+.playbtn{position:relative;display:flex;align-items:center;gap:13px;text-align:left;min-height:70px;padding:11px 17px}
+.playbtn .symbol{font:700 30px Georgia,serif;border-right:1px solid #b99865;padding-right:14px;min-width:47px}
+.playbtn b{font:800 16px/1.2 -apple-system,Arial,sans-serif;letter-spacing:.08em}
+.playbtn small{display:block;font-size:11px;font-weight:500;letter-spacing:0;margin-top:4px;opacity:.75}
+.underbar{display:flex;align-items:center;justify-content:space-between;padding:8px 5px;color:#b2c2b8;font-size:12px}
+.underbar button{border:0;background:transparent;color:var(--gold);font-weight:800;padding:10px}
+.gamehead{display:flex;justify-content:space-between;align-items:start;gap:10px;padding:4px 2px 0}
+.gamehead .headline{font-size:37px}
+.back{border:1px solid #4c6658;background:#1a2f29;color:#e3d1aa;border-radius:50%;height:41px;width:41px;min-width:41px;display:grid;place-items:center;font-size:23px}
+.table{flex:1;min-height:0;display:flex;flex-direction:column;justify-content:center;padding:16px;position:relative}
+.table:before{content:"";position:absolute;inset:-35%;border:1px solid rgba(225,194,125,.08);border-radius:50%;pointer-events:none}
+.table-top{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.table-title{font:700 clamp(26px,6.8vw,38px)/1.1 Georgia,serif;margin:10px 0 8px;letter-spacing:-.02em}
+.table-bottle-list{display:flex;flex-wrap:wrap;gap:7px;margin:12px 0}
+.bottle-tag{display:inline-block;border:1px solid #5b6e58;color:#ede4cb;border-radius:7px;padding:8px 10px;background:#22382d;font-size:11px;font-weight:650}
+.bottle-tag.need{border-color:#aa8053;background:#3e2c21;color:#f5c58f}
+.badge-ready{font-size:11px;color:#9cdec5;font-weight:800}
+.badge-away{font-size:11px;color:#efc48a;font-weight:800}
+.table .sub{line-height:1.45}
+.pagination{display:flex;align-items:center;justify-content:center;gap:22px;flex:none;padding:1px 0}
+.dot{display:inline-block;width:5px;height:5px;border-radius:50%;background:#697d70;margin:0 2px}
+.dot.active{background:#f3d18e;box-shadow:0 0 12px #f3d18e}
+.arrow{border:1px solid rgba(209,173,107,.45);border-radius:100%;height:43px;width:43px;min-width:43px;background:#163229;color:#ecd7a6;font-size:25px}
+.stepcount{font-size:12px;letter-spacing:.14em;color:#e2c285;font-weight:800}
+.selector{display:grid;grid-template-columns:repeat(2,1fr);grid-template-rows:repeat(2,minmax(0,1fr));gap:11px;flex:1;min-height:0;padding:5px 0}
+.bottlechoice{border:1px solid #5a6c55;border-radius:16px;padding:12px 8px;background:radial-gradient(ellipse at 50% 120%,#1e4a3d,#152823 76%);color:#f0e6cc;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;position:relative;min-height:0;box-shadow:inset 0 1px 0 #ffffff16}
+.bottlechoice.chosen{border:2px solid #f0cb7c;background:radial-gradient(ellipse at 50% 120%,#365e49,#142d26 75%);box-shadow:0 0 25px #c49c3533,inset 0 0 0 1px #6e8257}
+.bottlechoice .bottle-art{position:relative;width:33px;height:73px;max-height:9dvh;border:2px solid #c4985e;border-radius:7px 7px 10px 10px;background:linear-gradient(90deg,#583718,#b57a35 30%,#6d4219 65%,#442b17);box-shadow:inset 4px 0 #ffffff18,5px 3px 8px #0008}
+.bottle-art:before{content:"";position:absolute;top:-13px;left:9px;width:11px;height:13px;background:#6a4f27;border:1px solid #bd965b;border-radius:2px}
+.bottle-art:after{content:"BG";position:absolute;inset:23px 2px 13px;background:#e3ca8a;color:#2e301f;font:700 10px Georgia,serif;display:grid;place-items:center}
+.bottlechoice:not(.feature) .bottle-art:after{content:"WH"}
+.bottlechoice .name{font-size:11px;font-weight:800;line-height:1.23;max-width:140px;text-align:center}
+.bottlechoice .style{font-size:9px;text-transform:uppercase;letter-spacing:.1em;color:#b8c9b4}
+.bottlechoice .chosen-mark{position:absolute;top:8px;right:10px;color:#ffdf92;font-size:15px;font-weight:900}
+.bottlechoice .feature-label{font-size:9px;color:#f0c982;text-transform:uppercase;letter-spacing:.1em}
+.bar-meta{display:flex;align-items:center;justify-content:space-between;font-size:11px;color:#b8c6b6;padding:4px 2px}
+.bar-progress{display:flex;align-items:center;justify-content:center;gap:15px;padding:0}
+.unlock{border:1px solid #846d41;border-radius:13px;background:linear-gradient(120deg,#332e1f,#1d332a);padding:12px 14px;display:flex;align-items:center;justify-content:space-between;gap:10px}
+.unlock strong{display:block;color:#f7d58f;font-size:12px}
+.unlock small{display:block;color:#c8c8b0;font-size:10px;margin-top:3px}
+.unlock .num{font:700 30px Georgia,serif;color:#f0ca80}
+.blend-card{flex:1;min-height:0;display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;padding:12px}
+.ratio{display:flex;align-items:center;justify-content:center;width:155px;height:155px;max-width:29dvh;max-height:29dvh;border-radius:50%;background:conic-gradient(#d8aa59 var(--fill),#13483b var(--fill));box-shadow:0 0 0 7px #0c1f1b,0 0 0 9px #876c43,0 0 35px #d3aa5630;margin:6px auto 15px;position:relative}
+.ratio:after{content:"";position:absolute;inset:11px;background:#0c2520;border-radius:50%;border:1px solid #bb9d63}
+.ratio-text{position:relative;z-index:2;font:700 43px Georgia,serif;color:#fce6b9}
+.ratio-text small{display:block;font:800 10px -apple-system,Arial,sans-serif;letter-spacing:.17em;color:#a3c4ad}
+.range{width:100%;accent-color:#f0c67c;min-height:38px;margin:6px 0 3px}
+.blend-names{display:flex;justify-content:space-between;gap:10px;width:100%;font-size:11px;color:#e7d7b2;font-weight:800;line-height:1.2}
+.blend-names span{max-width:45%}
+.votegrid{display:grid;grid-template-columns:repeat(2,1fr);gap:12px;margin:10px 0}
+.vote{background:linear-gradient(135deg,#17372f,#15261f);border:1px solid #ad9058;border-radius:15px;min-height:130px;display:flex;align-items:center;justify-content:center;flex-direction:column;color:#f3ddb0;font:700 48px Georgia,serif}
+.vote small{font:700 10px -apple-system,Arial,sans-serif;letter-spacing:.15em;color:#adbfb0}
+.result{display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:10px;flex:1}
+.medal{height:112px;width:112px;border-radius:50%;border:2px solid #e9c97e;background:radial-gradient(circle,#816b37,#322f20);display:grid;place-items:center;font:700 65px Georgia,serif;color:#fff0c1;box-shadow:0 0 0 9px #e3b55e19,0 0 50px #cba34538}
+.result .headline{font-size:40px}
+.age-screen{position:absolute;inset:0;background:radial-gradient(ellipse at center,#164034,#08110f 78%);z-index:10;display:flex;align-items:center;justify-content:center;padding:24px;text-align:center}
+.age-inner{max-width:350px;display:flex;flex-direction:column;align-items:center;gap:15px}
+.age-inner .headline{font-size:39px}
+.age-inner .btn{max-width:330px}
+.hidden{display:none!important}
+@media(max-height:750px){.top{height:calc(53px + var(--safe-t));min-height:calc(53px + var(--safe-t));padding:calc(6px + var(--safe-t)) 23px 5px}.foot{min-height:calc(42px + var(--safe-b));padding-bottom:calc(5px + var(--safe-b))}.content{padding-top:0}.frame{gap:7px}.hero .headline{font-size:43px}.hero p{font-size:11px}.btn{min-height:50px}.playbtn{min-height:61px}.crest{width:95px;height:95px}.crest b{font-size:48px}.headline{font-size:34px}.selector{gap:7px}.bottlechoice{padding:7px 6px}.bottlechoice .bottle-art{height:55px}.table{padding:12px}.table-title{font-size:28px}.ratio{height:130px;width:130px}.ratio-text{font-size:33px}.medal{width:84px;height:84px;font-size:48px}}
+@media(max-height:610px){.hero{padding:0}.crest{width:70px;height:70px;min-width:70px;min-height:70px}.crest b{font-size:30px}.crest small{bottom:8px}.hero .headline{font-size:36px;margin:3px}.home-buttons{gap:6px}.playbtn{min-height:54px}.selector{gap:5px}.bottlechoice .bottle-art{height:36px;width:25px}.bottle-art:before{width:9px;left:6px}.bottle-art:after{font-size:8px;inset:14px 1px 6px}.bottlechoice .name{font-size:10px}.table-title{font-size:24px}.ratio{width:105px;height:105px}.ratio-text{font-size:29px}}
+/* Portrait phone sandbox. Keep one consistent 390 x 844 visual canvas on tablets and desktops. */
+@media (min-width:560px) {
+  #root {padding:12px; background:radial-gradient(ellipse at center,#1c3029 0%,#090e11 62%);}
+  .shell {
+    width:auto;
+    height:min(844px,calc(100dvh - 28px));
+    aspect-ratio:390 / 844;
+    max-width:390px;
+    max-height:calc(100dvh - 28px);
+    border:5px solid #262e2c;
+    border-radius:38px;
+    box-shadow:0 0 0 1px rgba(241,203,130,.52),0 30px 90px #000e;
+  }
+  .shell:after {inset:9px;border-radius:25px}
+}
+/* On actual iPhones, use all of the available portrait screen area. */
+@media (max-width:559px) {
+  #root {padding:0}
+  .shell {width:100%;max-width:none;height:100dvh;border:0;border-radius:0}
+}
+/* Landscape phones still display the portrait game, scaled to the device height. */
+@media (orientation:landscape) and (max-height:560px) {
+  #root {padding:7px}
+  .shell {
+    width:auto;
+    height:calc(100dvh - 14px);
+    aspect-ratio:390 / 844;
+    max-width:390px;
+    border:3px solid #262e2c;
+    border-radius:26px;
+    box-shadow:0 0 0 1px rgba(241,203,130,.4),0 15px 55px #000a;
+  }
+}
+.pourline{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:12px 2px;border-bottom:1px solid #566c53;font-size:12px}.pourline strong{letter-spacing:.08em;color:#f7d899}.pourline span{font-weight:750;font-variant-numeric:tabular-nums}
+.aliasbox{display:flex;gap:7px;width:100%;margin-top:8px}.aliasbox input{min-width:0;width:54%;height:37px;padding:0 8px;border-radius:8px;background:#091b16;border:1px solid #7d835b;color:#f4deb9;font-size:11px}.aliasopt{flex:1;min-width:0;border:1px solid #a1875a;background:#1b372e;border-radius:8px;font-size:9px;font-weight:800;color:#f4deb9}
+.scorepanel{flex:1;min-height:0;display:flex;flex-direction:column;justify-content:center;gap:11px;padding:15px 13px;background:linear-gradient(140deg,#1b382c,#0b1c18);border:1px solid var(--stroke);border-radius:18px}
+.scoreduel{display:grid;grid-template-columns:1fr 1fr;gap:10px}.scorepick{min-height:95px;background:#102922;border:1px solid #9c875d;border-radius:15px;color:#eddaaf;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px}.scorepick strong{font:700 43px Georgia,serif;line-height:1}.scorepick small{font-size:10px;letter-spacing:.12em;font-weight:800}.scorepick.chosen{background:linear-gradient(160deg,#d8bc82,#ad8144);color:#13271d;box-shadow:inset 0 0 0 2px #f8e5b3}
+.scoreedge{display:flex;flex-direction:column;gap:8px;padding:6px 0}.scoreline{display:flex;align-items:center;justify-content:space-between;gap:4px}.scoreline strong{font-size:10px;color:#f5e4be;letter-spacing:.07em}.scoreline span{font-size:10px;color:#e7c383;font-variant-numeric:tabular-nums}.scoreedge input[type="range"]{width:100%;height:24px;accent-color:#e4c487}.scoreanchors{display:flex;justify-content:space-between;color:#9faf9e;font-size:9px;font-weight:750;letter-spacing:.05em}
+.scoretraits{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}.scoretrait{border:1px solid #6b7e68;border-radius:8px;background:#142d25;color:#b9cbbd;padding:10px 2px;font-size:10px;font-weight:850;min-height:37px}.scoretrait.on{border-color:#ebcd8d;background:#37563b;color:#ffebc0}.scorefine{font-size:10px;line-height:1.45;color:#a5b7a8;margin:0;text-align:center}
+@media(max-height:680px){.scorepanel{padding:9px;gap:6px}.scorepick{min-height:72px}.scorepick strong{font-size:34px}.scoretrait{min-height:29px;padding:6px 1px}.scoreedge{gap:4px}}
+.underbar{gap:3px;font-size:10px}.underbar button{font-size:10px;padding:8px 2px;white-space:nowrap}
+.level-tabs{display:grid;grid-template-columns:repeat(3,1fr);gap:7px}.level-tab{border:1px solid #806d49;color:#c6d2c0;background:#112b22;border-radius:9px;padding:7px 3px;font-weight:900;font-size:12px;min-height:39px}.level-tab small{display:block;font-size:8px;letter-spacing:.06em;margin-top:3px;color:#d3b47b}.level-tab.active{color:#17291e;background:#e0c58f;border-color:#f7e1b4}.level-tab.active small{color:#594321}
+.sensory-panel{flex:1;min-height:0;display:flex;flex-direction:column;justify-content:center;gap:7px;padding:12px;background:linear-gradient(145deg,#1d3b2f,#0a211c);border:1px solid var(--stroke);border-radius:17px}.s-row{display:flex;flex-direction:column;gap:2px}.s-top{display:flex;align-items:center;justify-content:space-between;gap:7px;font-size:10px}.s-top strong{color:#ffe0a3;font-size:11px;letter-spacing:.07em}.s-top span{color:#f6ead5;font-size:9px;font-weight:750}.s-row input[type="range"]{width:100%;height:23px;accent-color:#e1be7c}.s-ends{display:flex;justify-content:space-between;color:#aabfaf;font-size:8px;font-weight:800;letter-spacing:.06em}
+.mini-vote{margin:5px 0 0;gap:9px}.mini-vote .vote{min-height:68px;font-size:36px;border-radius:11px}.mini-vote .vote.selected{background:#d7b779;color:#172a22;border-color:#fff0c8}.mini-vote .vote.selected small{color:#263e30}.mini-vote .vote small{font-size:9px}.winner-area .eyebrow{text-align:center}
+.timer-area{display:flex;flex-direction:column;gap:5px}.timer-pair{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}.timer-button{min-height:39px;border:1px solid #ad9164;background:#153428;color:#f7dfae;border-radius:9px;font-size:10px;font-weight:800}.timer-button b{font:800 19px Georgia,serif}.timer-area .scorefine{font-size:9px}
+.score-lesson{display:flex;justify-content:space-between;align-items:center;gap:4px;color:#e0c78e;font-size:9px;font-weight:800}.score-lesson button{background:none;border:0;color:#e2cb9b;font-size:9px;font-weight:900;text-decoration:underline}
+.lesson-card{display:flex;align-items:center;flex-direction:column;justify-content:center;text-align:center;flex:1;min-height:0;padding:19px 18px;gap:12px}.lesson-coin{display:flex;align-items:center;justify-content:center;flex-direction:column;width:116px;height:116px;max-height:24dvh;border-radius:50%;background:radial-gradient(circle at 35% 30%,#f8e4a8,#c59948 58%,#5f4626);border:5px double #fff4c3;box-shadow:0 0 0 7px #0f3026,0 8px 34px #cfae684a;color:#2b241b}.lesson-coin small{font-size:9px;font-weight:950}.lesson-coin strong{font:800 51px Georgia,serif;line-height:1}.lesson-card h2{font:700 29px Georgia,serif;color:#f5d791;margin:0}.lesson-card .sub{max-width:295px;line-height:1.6;font-size:13px}.lesson-card .scorefine{font-size:10px}
+.vault-panel{display:flex;flex:1;min-height:0;flex-direction:column;justify-content:center;gap:15px;padding:14px}.vault-item{display:flex;align-items:center;gap:10px}.vault-token{width:51px;height:51px;border-radius:50%;display:grid;place-items:center;flex:none;background:#1b382e;border:3px double #645e4c;color:#9ead9a;font:700 24px Georgia,serif}.vault-token.got{background:radial-gradient(circle,#ffe8ae,#b58e4c);border-color:#f5d99b;color:#362712}.vault-item>div:nth-child(2){flex:1;display:flex;flex-direction:column;gap:3px}.vault-item strong{color:#f8e3b8;font-size:12px}.vault-item small{color:#b3c6b8;font-size:10px}.vault-learn{border:1px solid #a88b56;border-radius:9px;background:#183b2e;color:#f9deb1;font-size:10px;font-weight:900;min-height:39px;padding:0 11px}.vault-learn:disabled{opacity:.35}
+@media(max-height:750px){.sensory-panel{gap:5px;padding:8px}.s-row{gap:0}.s-row input[type="range"]{height:19px}.mini-vote .vote{min-height:54px}.timer-button{min-height:32px}.level-tab{min-height:32px;padding:4px 2px}.lesson-card{gap:8px;padding:8px 12px}.lesson-coin{width:90px;height:90px}.lesson-card .sub{font-size:11px}}
+.underbar{gap:2px}.underbar span{font-size:9px;white-space:nowrap}.underbar button{font-size:9px;padding:8px 2px;white-space:nowrap}
+.entry-hero .headline{font-size:clamp(35px,9vw,52px)}.entry-buttons{display:flex;flex-direction:column;gap:12px}.entry-buttons .playbtn{min-height:75px}.entry-note{font-size:11px;line-height:1.5;margin:0 5px 7px}
+.na-frame{gap:8px}.na-targets{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}.na-target{font-size:11px;font-weight:900;border:1px solid #88734b;color:#dfc590;background:#102d23;border-radius:9px;min-height:37px}.na-target.active{background:#e3c68e;color:#142b20;border-color:#fce4ac}
+.na-topline{display:flex;align-items:center;justify-content:space-between;gap:5px;font-size:10px;color:#c7d2c6;font-weight:850;letter-spacing:.06em}
+.na-board{display:flex;flex-direction:column;flex:1;min-height:0;justify-content:center;gap:10px;padding:13px;background:linear-gradient(155deg,#254034,#0b201a);border:1px solid #8e754b;border-radius:17px}
+.na-question{font:700 19px Georgia,serif;text-align:center;color:#f3e5c5}.na-duel{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.na-choice{min-height:120px;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:8px;padding:10px 4px;border:1px solid #9e885b;border-radius:12px;background:#122f25;color:#e9e1ce}.na-letter{font:700 32px Georgia,serif;color:#efd18c}.na-choice strong{font:700 15px Georgia,serif;line-height:1.15}.na-choice small{font-size:9px;letter-spacing:.04em;font-weight:850;color:#c7d5c8}.na-choice.chosen{background:linear-gradient(145deg,#eccf96,#b99258);color:#14291b;border-color:#fce5aa}.na-choice.chosen .na-letter,.na-choice.chosen small{color:#263e2d}
+.na-clues{padding:9px;background:#0b221b;border:1px solid #516b51;border-radius:10px;display:flex;flex-direction:column;gap:6px}.na-clue-heading{display:flex;align-items:center;justify-content:space-between;gap:7px;color:#e9c993;font-size:9px}.na-clue-heading span{font-size:8px;color:#b1c5ad}.na-clue{display:grid;grid-template-columns:15px 1fr auto;gap:5px;align-items:center;font-size:10px;color:#d7e1d5}.na-clue b{color:#f3d69f}.na-clue small{color:#b4c3b3;font-size:9px}.na-clues p{font-size:9px;color:#aebfaf;line-height:1.35;margin:0}
+.na-confidence{display:flex;flex-direction:column;gap:7px}.na-confidence>div{display:flex;align-items:center;justify-content:space-between;gap:7px;font-size:9px}.na-confidence strong{color:#f8dba4}.na-confidence span{color:#d7e2d2}.na-confidence input[type=range]{width:100%;height:23px;accent-color:#e5c485}.na-locked{display:flex;flex-direction:column;gap:5px;background:#314b37;border:1px solid #e4c68b;padding:10px;border-radius:10px;font-size:11px;font-weight:800;text-align:center;color:#ffe5b2}.na-locked small{color:#d6e0d0;font-weight:500}
+.na-disclaimer{text-align:center;font-size:9px;line-height:1.4;color:#b2c2b2;margin:0}.na-bottom{display:flex;align-items:center;justify-content:space-between;gap:6px;color:#b6c7b7;font-size:9px;font-weight:850}.na-bottom button{background:none;border:0;padding:3px;color:#ecc990;font-size:9px;font-weight:900;text-decoration:underline}
+.finals-panel{flex:1;min-height:0;padding:15px;display:flex;flex-direction:column;gap:10px;align-items:stretch;justify-content:center;background:linear-gradient(155deg,#244635,#0d2119);border:1px solid #9f8552;border-radius:18px;text-align:center}.finals-medal{font-size:52px;color:#efd18c}.finals-panel h2{font:700 28px Georgia,serif;margin:0;color:#efd49f}.finals-panel>p{font-size:12px;line-height:1.45;color:#c2d2be}.finals-row{display:flex;justify-content:space-between;gap:7px;align-items:center;padding:9px 0;border-bottom:1px solid #49644d}.finals-row b{font-size:10px;color:#ebcb90}.finals-row span{font-size:10px;color:#c9d5c6;text-align:right}
+@media(max-height:740px){.entry-buttons .playbtn{min-height:61px}.entry-hero .crest{width:85px;height:85px}.entry-note{font-size:10px}.na-board{gap:7px;padding:9px}.na-choice{min-height:95px;gap:5px}.na-letter{font-size:27px}.na-choice strong{font-size:13px}.na-clues{padding:6px;gap:4px}.na-target{min-height:30px}.finals-medal{font-size:36px}.finals-panel{gap:6px}}
+.na-toggle{display:grid;grid-template-columns:repeat(2,1fr);gap:6px}.na-toggle button{min-height:32px;border:1px solid #786c51;border-radius:8px;background:#102f25;color:#d6cba8;font-size:9px;font-weight:900;letter-spacing:.03em}.na-toggle button.active{background:#d9b982;color:#173025;border-color:#f6deab}
+.na-progress{display:flex;flex-direction:column;gap:4px;padding:6px 9px;border:1px solid #6a7150;border-radius:9px;background:#102a22}.na-progress>div:first-child{display:flex;justify-content:space-between;align-items:center;font-size:10px;gap:5px;color:#f3cf8a}.na-progress>div:first-child span{color:#d1ddcb;font-size:9px;font-weight:800}.na-progress-track{height:4px;border-radius:4px;background:#3e5848;overflow:hidden}.na-progress-track i{height:100%;display:block;background:linear-gradient(90deg,#b88c51,#fff0b5)}.na-progress small{color:#b6c9b5;font-size:8px;letter-spacing:.05em}
+.na-target:disabled{opacity:.48;cursor:not-allowed}
+@media(max-height:760px){.na-progress{padding:5px 7px;gap:3px}.na-board{gap:5px}.na-choice{min-height:81px}.na-clue{font-size:9px}.na-toggle button{min-height:28px}.na-target{min-height:28px}}
+
+/* Master Funnel: official Bourbon Games artwork with warm orange + dark navy. */
+:root{--bg:#081b26;--panel:#142d38;--felt:#163342;--brand:#e96244;--brand-light:#ffa285;--stroke:rgba(234,112,77,.31);--muted:#adc0c5}
+body{background:radial-gradient(ellipse at 50% 0%,#224450 0%,#07161f 72%)}
+.shell{background:radial-gradient(ellipse at 52% 44%,#173845 0%,#0b2230 46%,#07121c 100%)}
+.shell:after{border-color:rgba(233,98,68,.2)}
+.top{border-bottom:1px solid rgba(233,98,68,.2);background:linear-gradient(180deg,rgba(4,19,30,.7),rgba(4,19,30,0))}
+.brand-mark{width:97px;flex:none;display:block;line-height:0}
+.brand-mark svg{display:block;width:100%;height:auto;filter:drop-shadow(0 2px 8px rgba(234,95,61,.12))}
+.brand-kicker{font-size:8px;font-weight:800;line-height:1.45;letter-spacing:.06em;color:#c2d6dc}
+.hero-brand{width:min(225px,70%);height:auto;flex:none;display:grid;place-items:center;filter:drop-shadow(0 7px 28px rgba(233,98,68,.16))}
+.hero-brand svg{display:block;width:100%;height:auto}
+.age-brand{width:205px;margin:0 auto 4px;line-height:0}.age-brand svg{display:block;width:100%;height:auto}
+.hero .headline{font-family:Georgia,serif;letter-spacing:-.045em}
+.headline em{color:#ff9a75}
+.eyebrow,.gold,.brandtext span{color:#f49c78}
+.divider{background:linear-gradient(90deg,transparent,#ec6847 20%,#ec6847 80%,transparent)}
+.btn{background:linear-gradient(180deg,#ffa386 0%,#f17050 55%,#e25b3c 100%);border-color:#ffb398;color:#14252d;box-shadow:0 7px 25px rgba(0,0,0,.27),inset 0 1px rgba(255,255,255,.48)}
+.btn.dark{background:linear-gradient(180deg,#294552,#102b36);border-color:#e46c4e;color:#ffe2d4}
+.btn.flat{background:#0d2430;border-color:#41616c;color:#e3e9e7}
+.panel{background:linear-gradient(150deg,rgba(24,57,68,.96),rgba(9,31,42,.94));border-color:rgba(229,110,77,.28)}
+.ghost-top{background:#173441;border-color:#3e6571;color:#f1dbc9}
+.chip{background:#18333f;border-color:rgba(234,112,77,.55);color:#ffa486}
+.back,.arrow{background:#183440;border-color:#476873;color:#ffb18f}
+.playbtn .symbol{border-color:rgba(20,42,49,.3)}
+.foot{color:#a8bdc6}
+.entry-hero .hero-brand{width:min(195px,65%)}
+.age-screen{background:radial-gradient(ellipse at 50% 35%,#244451,#0b1d2a 78%)}
+.na-board,.sensory-panel{background:linear-gradient(155deg,#213e49,#102932);border-color:rgba(240,119,78,.38)}
+.na-target.active,.na-toggle button.active{background:#f28763;border-color:#ffb696;color:#162732}
+.na-choice.chosen,.scorepick.chosen,.mini-vote .vote.selected{background:linear-gradient(155deg,#ffae8e,#e46a47);border-color:#ffd4b0;color:#1a2a2f}
+.na-choice.chosen .na-letter,.na-choice.chosen small{color:#273a3d}
+.na-question,.na-title{color:#ffb28b}
+@media(max-height:750px){.hero-brand{width:min(162px,58%)}.entry-hero .hero-brand{width:min(145px,52%)}.age-brand{width:162px}.brand-mark{width:82px}.brand-kicker{font-size:7px}}
+@media(max-height:610px){.hero-brand{width:min(118px,48%)}.entry-hero .hero-brand{width:min(112px,42%)}.age-brand{width:130px}.brand-mark{width:75px}.brand-kicker{font-size:7px}}
+@media(prefers-reduced-motion:reduce){.frame{animation:none}}
+</style>
+</head>
+<body>
+<div id="root"></div>
+<script>
+(function(){
+"use strict";
+var KEY="bourbon-games-casino-v2";
+var BG_LOGO="<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 312 152\" role=\"img\" aria-label=\"Bourbon Games\"><path fill=\"#E96244\" fill-rule=\"evenodd\" d=\"M75,99 54,101 49,103 44,103 41,104 32,112 32,114 29,119 28,131 29,132 29,137 33,144 39,147 49,147 50,146 57,146 58,145 73,144 75,143 75,117 66,118 61,120 50,121 50,129 57,129 58,128 68,127 70,130 69,131 69,134 66,136 41,139 40,138 37,138 32,132 32,123 34,118 37,115 42,112 46,112 47,111 55,111 56,110 74,108 75,107Z M111,94 105,94 104,95 98,95 97,96 93,108 90,113 89,119 86,124 84,133 81,138 81,142 84,142 86,140 88,136 88,133 90,131 94,131 100,129 108,129 109,128 116,128 118,127 122,136 127,136 126,130 124,128 123,123 120,118 117,108 115,106Z M108,103 110,105 111,110 115,118 112,120 94,122 93,120 96,114 98,106 103,103Z M181,83 168,85 167,95 165,100 163,120 159,122 157,118 157,109 155,103 155,97 154,96 154,89 153,87 152,88 145,88 140,90 139,99 138,100 137,114 136,115 135,126 134,127 134,135 139,134 141,114 142,113 143,103 145,98 149,98 150,99 152,118 153,119 155,132 156,131 162,131 167,129 167,122 168,121 168,114 170,109 171,96 173,94 176,94 178,96 178,103 180,108 180,115 181,116 182,127 183,128 188,127 186,115 185,114 184,100 183,99 183,94 181,88Z M233,76 225,77 224,78 201,80 195,82 195,126 199,126 204,124 226,122 233,120 233,112 213,114 207,116 201,116 200,115 200,108 201,107 220,105 226,103 233,103 233,94 223,95 222,96 215,96 214,97 208,97 202,99 200,97 200,91 202,89 233,85Z M285,69 267,71 262,73 255,73 249,76 247,76 244,79 242,83 242,93 246,98 249,99 257,99 258,98 265,98 266,97 272,97 273,96 280,95 283,98 283,101 282,103 279,105 243,110 242,111 242,119 253,118 259,116 273,115 283,110 286,104 286,95 283,90 279,88 273,88 267,90 247,92 245,90 245,86 250,82 258,82 259,81 272,80 278,78 285,78Z M69,25 63,23 53,24 48,27 45,25 26,42 25,48 28,48 29,50 15,75 12,85 13,86 17,86 24,75 26,75 28,73 37,70 44,70 47,73 47,77 46,79 38,86 30,88 27,90 23,90 22,91 7,90 4,93 4,95 9,99 26,99 27,98 31,98 44,92 53,84 56,79 57,71 56,68 53,65 47,62 57,56 70,42 72,37 72,29Z M64,35 60,43 52,51 38,61 32,64 30,63 43,38 49,34 56,32 61,32Z M309,27 292,46 285,50 278,52 274,49 274,44 281,31 282,22 280,20 274,20 265,26 264,25 264,22 260,22 257,25 246,46 238,53 237,53 236,51 241,41 241,32 237,28 230,28 223,32 216,39 212,46 211,50 208,52 205,56 198,61 197,59 202,51 204,44 204,36 201,33 196,33 192,36 190,35 194,27 209,8 209,5 206,4 202,6 196,12 193,18 186,27 172,54 167,60 161,65 158,65 157,63 165,50 166,42 162,39 151,40 150,38 147,38 142,43 142,46 144,48 141,54 138,57 137,60 127,70 124,70 123,67 128,58 131,55 131,53 136,45 135,42 133,42 128,46 113,68 109,71 106,70 106,66 108,64 111,57 117,50 117,45 112,46 107,51 98,67 90,74 87,73 92,63 92,54 91,52 86,49 80,50 78,52 76,52 69,58 64,65 61,74 61,81 62,84 65,86 72,86 75,85 80,81 87,81 96,76 99,81 105,81 114,73 116,75 116,77 120,79 127,77 137,68 145,57 149,50 149,48 153,46 157,46 158,49 155,53 155,55 152,58 149,65 149,71 150,73 152,74 157,74 162,72 164,70 166,72 170,72 175,66 176,66 178,69 181,70 194,69 202,66 209,60 210,60 211,63 214,65 221,65 224,64 230,59 231,60 235,60 241,57 243,59 246,59 250,56 255,46 262,36 271,28 273,28 274,30 270,36 266,45 266,54 272,59 280,59 292,54 306,41 309,35Z M83,57 85,59 85,63 83,68 81,70 80,69 80,65 79,64 76,66 76,75 74,77 71,77 69,75 71,67 80,57Z M195,41 196,42 196,47 193,54 188,60 185,62 181,62 180,61 180,58 183,52 192,42Z M232,35 234,37 234,43 232,47 230,48 229,47 229,43 226,43 225,44 225,54 223,56 220,56 218,54 220,45 226,38 230,35Z\"/></svg>";
+var B=[
+{id:"bk",name:"Barrel King",style:"Featured",feature:true},
+{id:"makers",name:"Maker's Mark",style:"Bourbon"},
+{id:"elijah",name:"Elijah Craig",style:"Bourbon"},
+{id:"woodford",name:"Woodford Reserve",style:"Bourbon"},
+{id:"wildturkey",name:"Wild Turkey 101",style:"Bourbon"},
+{id:"fourroses",name:"Four Roses Small Batch",style:"Bourbon"},
+{id:"oldforester",name:"Old Forester 100",style:"Bourbon"},
+{id:"buffalo",name:"Buffalo Trace",style:"Bourbon"},
+{id:"knob",name:"Knob Creek 9",style:"Bourbon"},
+{id:"larceny",name:"Larceny",style:"Wheated"},
+{id:"rittenhouse",name:"Rittenhouse Rye",style:"Rye"},
+{id:"bulleit",name:"Bulleit Rye",style:"Rye"},
+{id:"sagamore",name:"Sagamore Spirit Rye",style:"Rye"},
+{id:"michters",name:"Michter's Bourbon",style:"Bourbon"},
+{id:"evan",name:"Evan Williams BiB",style:"Bourbon"},
+{id:"jd",name:"Jack Daniel's No. 7",style:"Tennessee"},
+{id:"penelope",name:"Penelope Bourbon",style:"Bourbon"},
+{id:"angels",name:"Angel's Envy",style:"Finished"},
+{id:"highwest",name:"High West Double Rye",style:"Rye"},
+{id:"redemption",name:"Redemption Bourbon",style:"Bourbon"}];
+var BY={};B.forEach(function(x){BY[x.id]=x});
+var OTHER=B.filter(function(x){return !x.feature}).map(function(x){return x.id});
+var C=[];var num=0;
+function add(title,type,required,bk){C.push({id:"G"+(++num),title:title,type:type,required:Array.from(new Set(required)),bk:bk})}
+for(var i=0;i<10;i++)add("The King vs "+BY[OTHER[i]].name,"play",["bk",OTHER[i]],true);
+for(i=0;i<7;i++)add("Matt's Gold Recipe "+(i+1),"play",["bk",OTHER[(i+3)%19]],true);
+for(i=0;i<5;i++)add("The King's Blind Flight "+(i+1),"judge",["bk",OTHER[(i+7)%19]],true);
+for(i=0;i<3;i++)add("King's Skill Test "+(i+1),"skill",["bk"],true);
+for(i=0;i<30;i++)add("Whiskey Duel "+(i+1),"play",[OTHER[i%19],OTHER[(i*3+5)%19]],false);
+for(i=0;i<20;i++){var x=OTHER[(i+2)%19],y=OTHER[(i*5+3)%19];add("Peer Blend Duel "+(i+1),"judge",[x,x===y?OTHER[(i+6)%19]:y],false);}
+for(i=0;i<15;i++)add("Matt's Mix "+(i+1),"play",[OTHER[(i+4)%19],OTHER[(i*4+9)%19]],false);
+for(i=0;i<10;i++)add("Concept Clash "+(i+1),"concept",[],false);
+if(C.length!==100||C.filter(function(x){return x.bk}).length!==25)throw Error("Inventory error");
+var state={age:false,view:"lobby",mode:"play",phase:"choose",owned:["makers","elijah","woodford"],barPage:0,challengeIndex:0,challengeId:null,ratio:50,lastResult:"",host:"kaynon",recipes:[],votes:0,judgePrepared:false,flow:"peer",battleA:null,battleB:null,lastPick:"",handles:["",""],opt:[false,false],scorePick:"",scoreEdge:3,scoreTags:[],ballots:[],level:1,coins:[],lessonLevel:1,lessonStep:0,lessonFrom:"vote",sensory:{nose:null,palate:null,finish:null},finishSeconds:{A:null,B:null},finishClock:null,naIndex:0,naTarget:"crowd",naPick:"",naConfidence:3,predictions:[],naMode:"practice",practicePredictions:[]};
+try{var saved=JSON.parse(localStorage.getItem(KEY)||"{}");state=Object.assign(state,saved);state.owned=(Array.isArray(saved.owned)?saved.owned:state.owned).filter(function(x){return !!BY[x]});state.handles=Array.isArray(saved.handles)?saved.handles.slice(0,2):["",""];state.opt=Array.isArray(saved.opt)?saved.opt.slice(0,2):[false,false];state.scoreTags=Array.isArray(saved.scoreTags)?saved.scoreTags.slice(0,2):[];state.ballots=Array.isArray(saved.ballots)?saved.ballots:[];state.scoreEdge=Math.max(1,Math.min(5,Number(state.scoreEdge)||3));state.coins=(Array.isArray(state.coins)?state.coins:[]).filter(function(x){return x>=1&&x<=3});state.level=Math.max(1,Math.min(3,Number(state.level)||1));state.sensory=Object.assign({nose:null,palate:null,finish:null},state.sensory||{});state.finishSeconds=Object.assign({A:null,B:null},state.finishSeconds||{});state.finishClock=null;state.predictions=Array.isArray(state.predictions)?state.predictions:[];state.naIndex=Math.max(0,Number(state.naIndex)||0);state.naTarget=["crowd","matt","kaynon"].includes(state.naTarget)?state.naTarget:"crowd";state.naConfidence=Math.max(1,Math.min(5,Number(state.naConfidence)||3));state.practicePredictions=Array.isArray(state.practicePredictions)?state.practicePredictions:[];state.naMode=state.naMode==="upcoming"?"upcoming":"practice";}catch(err){}
+state.view="entry";state.phase="choose";
+var root=document.getElementById("root");
+function e(x){return String(x==null?"":x).replace(/[&<>"']/g,function(a){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[a]})}
+function store(){try{localStorage.setItem(KEY,JSON.stringify(state))}catch(err){}}
+function ready(c){return c.required.every(function(id){return state.owned.includes(id)})}
+function missing(c){return c.required.filter(function(id){return !state.owned.includes(id)})}
+function possible(mode){return C.filter(function(c){return mode==="play"?c.type==="play":c.type==="judge"}).sort(function(a,b){return Number(ready(b))-Number(ready(a))||missing(a).length-missing(b).length||Number(b.bk)-Number(a.bk)})}
+function peerRatios(c){var n=Number(c.id.slice(1))||1;return {a:30+((n*7)%9)*5,b:25+((n*11)%10)*5}}
+function entryName(c,i){var names=["Oak Assassin","Midnight Rye","Velvet Hammer","Black Label Bandit","Whiskey Wizard","Barrel Phantom","Cask Invader","Quiet Storm"];var n=Number((c&&c.id||"G1").slice(1))||1;return names[(n+i*3)%names.length]}
+var LESSONS=[null,
+{coin:"THE DISCOVERER",title:"NOSE + PALATE",steps:["NOSE: Smell A and B before tasting. Which aroma do you enjoy more? Move the slider toward your favorite.","PALATE: Take a thoughtful sip. Which flavor do you prefer? Rate A against B before choosing an overall winner."]},
+{coin:"THE SEASONED",title:"FINISH QUALITY",steps:["FINISH: Notice the flavors that remain after the sip. Are they pleasant, balanced or harsh?","QUALITY VS LENGTH: A clean short finish can be better than a long rough one. Judge its quality first."]},
+{coin:"THE MECHANIC",title:"FINISH LENGTH",steps:["AFTER THE SIP: Start the timer when the sip ends. Stop it when you no longer notice lingering flavor.","MEASURE FAIRLY: Time A and B the same way. More seconds does not automatically mean better whiskey."]}];
+function relative(v){return ["","A MUCH BETTER","A SLIGHT EDGE","ABOUT EVEN","B SLIGHT EDGE","B MUCH BETTER"][v]||"MOVE SLIDER"}
+function scoreRow(k,title){var v=state.sensory[k];return '<div class="s-row"><div class="s-top"><strong>'+title+'</strong><span id="lbl-'+k+'">'+relative(v)+'</span></div><input type="range" min="1" max="5" value="'+(v||3)+'" step="1" data-field="'+k+'" aria-label="'+title+' A versus B"><div class="s-ends"><span>A BETTER</span><span>B BETTER</span></div></div>'}
+function scoreReady(){return !!state.scorePick&&state.sensory.nose!=null&&state.sensory.palate!=null&&(state.level<2||state.sensory.finish!=null)&&(state.level<3||(state.finishSeconds.A!=null&&state.finishSeconds.B!=null))}
+function startLesson(n,from){n=Math.max(1,Math.min(3,n));if(n>1&&!state.coins.includes(n-1))n=n-1;state.lessonLevel=n;state.lessonStep=0;state.lessonFrom=from;state.phase="lesson";state.view="table"}
+function lesson(){var l=LESSONS[state.lessonLevel],last=state.lessonStep===1;return '<div class="frame">'+topLine('TASTING <em>SCHOOL.</em>','LEVEL '+state.lessonLevel+' · MINI LESSON')+'<div class="panel lesson-card"><div class="lesson-coin"><small>BOURBON GAMES</small><strong>'+state.lessonLevel+'</strong><small>CHALLENGE COIN</small></div><div class="eyebrow">EARN YOUR DIGITAL COIN</div><h2>'+l.coin+'</h2><span class="chip">TIP '+(state.lessonStep+1)+' / 2</span><p class="sub center">'+l.steps[state.lessonStep]+'</p><div class="push"></div><p class="scorefine">Text lesson preview. Recorded host video coming later.</p></div><div class="actions"><button class="btn flat small" data-a="lesson-back">BACK</button><button class="btn small" data-a="'+(last?'lesson-done':'lesson-next')+'">'+(last?'COLLECT COIN →':'NEXT TIP →')+'</button></div></div>'}
+function vault(){return '<div class="frame">'+topLine('COIN <em>VAULT.</em>','TASTING COLLECTION')+'<p class="sub">Learn the skills. Collect a digital challenge coin for each completed lesson.</p><div class="panel vault-panel">'+[1,2,3].map(function(n){var l=LESSONS[n],got=state.coins.includes(n),open=n===1||state.coins.includes(n-1);return '<div class="vault-item"><div class="vault-token '+(got?'got':'')+'">'+n+'</div><div><strong>'+l.coin+'</strong><small>'+l.title+'</small></div><button class="vault-learn" data-a="lesson-open" data-level="'+n+'" '+(open?'':'disabled')+'">'+(got?'REPLAY':open?'LEARN':'LOCKED')+'</button></div>'}).join("")+'<div class="push"></div><p class="scorefine">NFC/QR stickers planned: tap to open a coin collection page. Secure claims and syncing require accounts; these coins are local demo collectibles.</p></div><div class="actions"><button class="btn small" data-a="lobby">BACK TO GAME →</button></div></div>'}
+function available(mode){return possible(mode).filter(ready).length}
+function unlocks(id){return C.filter(function(c){return !ready(c)&&missing(c).length===1&&missing(c)[0]===id})}
+function recommendation(){var list=B.filter(function(b){return !state.owned.includes(b.id)}).map(function(b){return {b:b,n:unlocks(b.id).length}}).sort(function(a,b){return b.n-a.n||Number(b.b.feature)-Number(a.b.feature)});return list[0]||null}
+function header(){return '<header class="top"><div class="wordmark"><div class="brand-mark">'+BG_LOGO+'</div><div class="brand-kicker">A MIXX GROUP<br>GAME EXPERIENCE</div></div><button class="ghost-top" data-a="lobby">⌂ &nbsp; LOBBY</button></header>'}
+function footer(){return '<footer class="foot"><span>DEMO ONLY · 21+ · NO LIVE PRIZES</span><span class="star">✦ &nbsp; ✦ &nbsp; ✦</span></footer>'}
+function hometext(){return state.host==="kaynon"?"Your bar. Your arena. Your move.":"Find your blend. Find your game."}
+var NA_MATCHUPS=[
+{id:"P01",a:"makers",b:"woodford",na:["Vanilla · soft sweetness","Orange · toasted oak"],likes:[64,57]},
+{id:"P02",a:"wildturkey",b:"knob",na:["Spice · caramel","Oak · vanilla"],likes:[72,69]},
+{id:"P03",a:"buffalo",b:"fourroses",na:["Brown sugar · light fruit","Stone fruit · spice"],likes:[63,61]},
+{id:"P04",a:"elijah",b:"oldforester",na:["Caramel · baking spice","Cocoa · spice"],likes:[68,66]},
+{id:"P05",a:"rittenhouse",b:"sagamore",na:["Rye spice · herbs","Citrus · rye spice"],likes:[52,59]},
+{id:"P06",a:"bulleit",b:"highwest",na:["Black pepper · oak","Herbal · spice"],likes:[57,54]},
+{id:"P07",a:"michters",b:"penelope",na:["Toffee · oak","Vanilla · honey"],likes:[75,69]},
+{id:"P08",a:"evan",b:"jd",na:["Caramel · nutty","Vanilla · char"],likes:[58,63]}
+];
+var NA_DEMO_WINNERS={
+P01:{crowd:"woodford",matt:"makers",kaynon:"woodford"},
+P02:{crowd:"wildturkey",matt:"knob",kaynon:"wildturkey"},
+P03:{crowd:"buffalo",matt:"fourroses",kaynon:"buffalo"},
+P04:{crowd:"elijah",matt:"oldforester",kaynon:"oldforester"},
+P05:{crowd:"sagamore",matt:"sagamore",kaynon:"rittenhouse"},
+P06:{crowd:"highwest",matt:"bulleit",kaynon:"highwest"},
+P07:{crowd:"michters",matt:"penelope",kaynon:"michters"},
+P08:{crowd:"jd",matt:"evan",kaynon:"jd"}};
+function practicePoints(){return state.practicePredictions.reduce(function(sum,p){return sum+(p.status==="practice_resolved"?(Number(p.earned)||0):0)},0)}
+function naRank(){var n=practicePoints();return n>=500?3:n>=200?2:1}
+function naNextGoal(){var n=practicePoints();return n>=500?0:n>=200?500-n:200-n}
+function targetMin(t){return t==="matt"?200:t==="kaynon"?500:0}
+function pendingPractice(p,t){return state.practicePredictions.find(function(x){return x.matchupId===p.id&&x.target===(t||state.naTarget)})||null}
+function naPointsBar(){var pts=practicePoints(),level=naRank(),names=["","THE DISCOVERER","THE SEASONED","THE MECHANIC"],limit=level===1?200:level===2?500:500,progress=level===3?100:Math.min(100,Math.round(pts/limit*100));return '<div class="na-progress"><div><b>✦ '+pts+' PRACTICE PTS</b><span>LV '+level+' · '+names[level]+'</span></div><div class="na-progress-track"><i style="width:'+progress+'%"></i></div><small>'+(level===3?'ALL CURRENT FORECAST LEVELS UNLOCKED':'NEXT UNLOCK IN '+naNextGoal()+' POINTS')+'</small></div>'}
+var NA_TARGETS=[{id:"crowd",title:"THE CROWD",short:"CROWD"},{id:"matt",title:"MATT PORTER",short:"MATT"},{id:"kaynon",title:"KAYNON",short:"KAYNON"}];
+function naPair(){state.naIndex=Math.floor(Math.abs(state.naIndex||0))%NA_MATCHUPS.length;return NA_MATCHUPS[state.naIndex]}
+function naTargetName(){var t=NA_TARGETS.find(function(x){return x.id===state.naTarget});return t?t.title:"THE CROWD"}
+function naSaved(p,t){var pool=state.naMode==="practice"?state.practicePredictions:state.predictions;return pool.find(function(x){return x.matchupId===p.id&&x.target===(t||state.naTarget)})||null}
+function entry(){return '<div class="frame entry"><div class="hero entry-hero"><span class="eyebrow">✦ &nbsp; WELCOME TO BOURBON GAMES &nbsp; ✦</span><div class="hero-brand">'+BG_LOGO+'</div><h1 class="headline">GOT <em>WHISKEY</em><br>RIGHT NOW?</h1><p class="sub center">Either way, there is a game for you.</p></div><div class="entry-buttons"><button class="btn playbtn" data-a="enter-real"><span class="symbol">♠</span><span><b>YES · READY TO TASTE</b><small>Play and judge using your bottles</small></span></button><button class="btn dark playbtn" data-a="enter-na"><span class="symbol">◇</span><span><b>NO · PLAY N/A</b><small>Predict blind results using tasting clues</small></span></button></div><p class="sub center entry-note">N/A requires no alcohol. Predictions do not change whiskey scores. No money, wagers or live prizes.</p></div>'}
+function naMarket(){
+var p=naPair(),old=naSaved(p),pick=old?old.pick:state.naPick,confidence=old?old.confidence:state.naConfidence,words=["","JUST A GUESS","LEANING THIS WAY","A GOOD HUNCH","VERY CONFIDENT","I AM CALLING IT"];
+return '<div class="frame na-frame">'+topLine('N/A <em>MARKET.</em>','PREDICT THE BLIND · NO ALCOHOL')+
+'<div class="na-toggle"><button data-a="na-mode" data-mode="practice" class="'+(state.naMode==="practice"?'active':'')+'">PRACTICE · EARN POINTS</button><button data-a="na-mode" data-mode="upcoming" class="'+(state.naMode==="upcoming"?'active':'')+'">FUTURE CALLS</button></div>'+naPointsBar()+
+'<div class="na-targets">'+NA_TARGETS.map(function(t){var locked=state.naMode==="practice"&&practicePoints()<targetMin(t.id);return '<button class="na-target '+(state.naTarget===t.id?'active':'')+'" data-a="na-target" data-target="'+t.id+'" '+(locked?'disabled':'')+'">'+(locked?'◈ ':'')+t.short+'</button>'}).join("")+'</div>'+
+'<div class="na-topline"><span>WHO WILL '+(state.naTarget==="crowd"?"THE CROWD":"THE GUEST")+' PICK?</span><span>'+(state.naIndex+1)+' / '+NA_MATCHUPS.length+'</span></div>'+
+'<div class="panel na-board"><div class="na-question">FORECAST: '+naTargetName()+'</div><div class="na-duel">'+[p.a,p.b].map(function(id,i){return '<button class="na-choice '+(pick===id?'chosen':'')+'" data-a="na-pick" data-id="'+id+'" '+(old?'disabled':'')+'><span class="na-letter">'+(i===0?'A':'B')+'</span><strong>'+e(BY[id].name)+'</strong><small>'+(pick===id?'✓ MY FORECAST':'PICK THIS')+'</small></button>'}).join("")+'</div>'+
+'<div class="na-clues"><div class="na-clue-heading"><strong>SCOUTING REPORT</strong><span>SAMPLE DATA ONLY</span></div>'+[p.a,p.b].map(function(id,i){return '<div class="na-clue"><b>'+(i===0?'A':'B')+'</b><span>'+e(p.na[i])+'</span><small>Demo likes: '+p.likes[i]+'</small></div>'}).join("")+'<p>Example notes and likes are illustrative, not real community or influencer data. Live sources are not connected.</p></div>'+
+(old?'<div class="na-locked">'+(old.status==="practice_resolved"?(old.earned?('✦ CORRECT · +'+old.earned+' POINTS'):'MISS · 0 POINTS'):'✦ FORECAST LOCKED')+' · '+e(BY[old.pick].name)+'<small>'+(old.status==="practice_resolved"?'Fictional practice outcome: '+e(BY[old.practiceWinner].name):state.naMode==="practice"?'Reveal a fictional practice outcome to see points':'Awaiting published results; no points credited')+'</small></div>':'<div class="na-confidence"><div><strong>HOW CONFIDENT?</strong><span id="na-confidence-label">'+confidence+'/5 · '+words[confidence]+'</span></div><input type="range" id="na-confidence" min="1" max="5" step="1" value="'+confidence+'" aria-label="Prediction confidence"></div>')+
+'<div class="push"></div><p class="na-disclaimer">'+(state.naMode==="practice"?'All training winners are fictional. Practice points only unlock this device demo. No actual influencer results.':'Future calls are stored locally and stay unscored until a verified result exists. No live resolution connection.')+' No real odds, wagers or cash prizes.</p></div>'+
+'<div class="na-bottom"><span>'+(state.naMode==="practice"?state.practicePredictions.length:state.predictions.length)+' '+(state.naMode==="practice"?'PRACTICE':'FUTURE')+' CALLS</span><button data-a="finals">YEAR-END FINAL TABLE</button></div>'+
+'<div class="actions"><button class="btn flat small" data-a="entry">CHANGE MODE</button><button class="btn small" data-a="'+(old?(state.naMode==="practice"&&old.status!=="practice_resolved"?'na-reveal':'na-next'):'na-lock')+'" '+(!old&&!pick?'disabled':'')+'">'+(old?(state.naMode==="practice"&&old.status!=="practice_resolved"?'REVEAL PRACTICE →':'NEXT MATCHUP →'):'LOCK MY FORECAST →')+'</button></div></div>';
+}
+function finals(){return '<div class="frame">'+topLine('FINAL <em>TABLE.</em>','YEAR-END CHAMPIONSHIP · CONCEPT')+'<p class="sub">All season long, build the leaderboard. At the end, bring the best to the table.</p><div class="panel finals-panel"><div class="finals-medal">★</div><h2>THE LAST BLIND</h2><p>Qualified blend champions meet at a year-end final judged blind by an invited influencer panel.</p><div class="finals-row"><b>TOP BLENDERS</b><span>Tournament winners</span></div><div class="finals-row"><b>LONGEST LEADERS</b><span>Season-long leaderboard</span></div><div class="finals-row"><b>BEST FORECASTERS</b><span>Correct-pick streaks</span></div><div class="push"></div><p class="na-disclaimer">Influencer participation and the finals format are proposals, not confirmed. Forecasts stay separate from verified tasting scores.</p></div><div class="actions"><button class="btn flat small" data-a="enter-real">TASTING GAME</button><button class="btn small" data-a="enter-na">BACK TO N/A →</button></div></div>'}
+function lobby(){return '<div class="frame lobby"><div class="hero"><span class="eyebrow">✦ &nbsp; WELCOME TO THE TABLE &nbsp; ✦</span><div class="hero-brand">'+BG_LOGO+'</div><h1 class="headline">THE <em>TABLE</em><br>IS YOURS.</h1><p class="sub center">'+e(hometext())+'</p></div><div class="divider"></div><div class="home-buttons"><button class="btn playbtn" data-a="mode" data-mode="play"><span class="symbol">♠</span><span><b>PLAY</b><small>Create a blend · '+available("play")+' ready</small></span></button><button class="btn dark playbtn" data-a="mode" data-mode="judge"><span class="symbol">★</span><span><b>JUDGE</b><small>Judge other players · '+available("judge")+' ready</small></span></button><button class="btn flat playbtn" data-a="bar"><span class="symbol">◈</span><span><b>MY BAR</b><small>'+state.owned.length+' bottles · find your next match</small></span></button></div><div class="underbar"><span>YOUR HOST: <b class="gold">'+(state.host==="kaynon"?"KAYNON":"MATT PORTER")+'</b></span><button data-a="host">HOST ↔</button><button data-a="coins">✦ COINS '+state.coins.length+'/3</button><button data-a="enter-na">◇ N/A</button></div></div>'}
+function topLine(title,label){return '<div class="gamehead"><div><div class="eyebrow">'+label+'</div><h1 class="headline">'+title+'</h1></div><button class="back" data-a="lobby" aria-label="Back to lobby">‹</button></div>'}
+function bottlePage(){var size=4,total=Math.ceil(B.length/size),p=Math.max(0,Math.min(total-1,state.barPage));state.barPage=p;var showing=B.slice(p*size,p*size+size);var rec=recommendation();return '<div class="frame">'+topLine('MY <em>BAR.</em>','01 / YOUR COLLECTION')+'<p class="sub">Tap the bottles you own. We match the games.</p><div class="bar-meta"><span><b class="gold">'+state.owned.length+'</b> BOTTLES SELECTED</span><span><b class="gold">'+available("play")+'</b> PLAY · <b class="gold">'+available("judge")+'</b> JUDGE</span></div><div class="selector">'+showing.map(function(b){var has=state.owned.includes(b.id);return '<button class="bottlechoice '+(has?'chosen ':'')+(b.feature?'feature':'')+'" data-a="toggle" data-id="'+b.id+'" aria-pressed="'+has+'"><span class="chosen-mark">'+(has?'✓':'＋')+'</span><span class="bottle-art" aria-hidden="true"></span><span class="name">'+e(b.name)+'</span><span class="style">'+e(b.style)+'</span></button>'}).join("")+'</div><div class="bar-progress"><button class="arrow" data-a="bar-prev" aria-label="Previous bottles">‹</button><span class="stepcount">'+(p+1)+' / '+total+'</span><button class="arrow" data-a="bar-next" aria-label="Next bottles">›</button></div>'+(rec?'<div class="unlock"><div><strong>ONE BOTTLE AWAY · '+e(rec.b.name)+'</strong><small>Unlock '+rec.n+' blend or judge games</small></div><div class="num">+'+rec.n+'</div></div>':'')+'<div class="actions"><button class="btn small" data-a="mode" data-mode="play">FIND MY GAMES →</button></div></div>'}
+function selected(){var arr=possible(state.mode);var ch=arr[state.challengeIndex]||arr[0];state.challengeIndex=Math.max(0,Math.min(arr.length-1,state.challengeIndex));return arr[state.challengeIndex]}
+function choose(){var list=possible(state.mode),c=selected(),m=missing(c),status=ready(c);return '<div class="frame">'+topLine(state.mode==="play"?'PLAY <em>TABLE.</em>':'JUDGE <em>TABLE.</em>',state.mode==="play"?"02 / PICK A CHALLENGE":"02 / PEER BATTLES")+'<p class="sub">One challenge at a time. Find your match.</p><div class="panel ornate table"><div class="table-top"><span class="chip">'+(c.bk?'★ BARREL KING':c.type==="concept"?'CONCEPT BATTLE':c.type==="judge"?'PEER BLIND BATTLE':'BLEND BATTLE')+'</span><span class="'+(status?'badge-ready':'badge-away')+'">'+(status?'✓ READY':'◈ '+m.length+' AWAY')+'</span></div><h2 class="table-title">'+e(c.title)+'</h2><p class="sub">'+(state.mode==="play"?'Make a recipe with the bottles on this table.':'Judges need every bottle in both players&#39; recipes.')+'</p><div class="table-bottle-list">'+(c.required.length?c.required.map(function(id){return '<span class="bottle-tag '+(state.owned.includes(id)?'':'need')+'">'+(state.owned.includes(id)?'✓ ':'+ ')+e(BY[id].name)+'</span>'}).join(""):'<span class="bottle-tag">No bottles needed for concept vote</span>')+'</div><div class="push"></div><p class="sub">'+(status?(state.mode==="judge"?'You have the bottles needed to judge this duel.':'Your bottles match this challenge.'):'Add the highlighted bottle'+(m.length>1?'s':'')+' to enter this table.')+'</p></div><div class="pagination"><button class="arrow" data-a="prev-challenge" aria-label="Previous challenge">‹</button><span class="stepcount">'+(state.challengeIndex+1)+' / '+list.length+'</span><button class="arrow" data-a="next-challenge" aria-label="Next challenge">›</button></div><div class="actions"><button class="btn small" data-a="'+(status?'start':'find-missing')+'">'+(status?(state.mode==="play"?'MAKE THIS BLEND →':'PREPARE THE FLIGHT →'):'SEE MISSING BOTTLES →')+'</button></div></div>'}
+function blend(){
+var c=C.find(function(x){return x.id===state.challengeId})||selected(),first=BY[c.required[0]],second=BY[c.required[1]],a=state.ratio,player=state.phase==="playB"?1:0;
+return '<div class="frame">'+topLine(player?'BLENDER <em>B.</em>':'BLENDER <em>A.</em>',player?'04 / CHALLENGER':'03 / HEADS-UP')+'<p class="sub">Create a recipe. Your identity stays hidden from judges.</p><div class="panel ornate blend-card"><div class="eyebrow">SECRET ENTRY · '+e(entryName(c,player))+'</div><h2 class="table-title">'+e(c.title)+'</h2><div class="ratio" id="ratio-ring" style="--fill:'+a+'%"><div class="ratio-text" id="ratio-text">'+a+'%<small>FIRST BOTTLE</small></div></div><input class="range" type="range" id="blend-range" min="0" max="100" step="5" value="'+a+'" aria-label="Blend percentage"><div class="blend-names"><span id="firstlabel">'+e(first.name)+' · '+a+'%</span><span id="secondlabel">'+e(second.name)+' · '+(100-a)+'%</span></div><div class="aliasbox"><input id="contestant-handle" maxlength="20" placeholder="@Handle optional" aria-label="Optional public handle" value="'+e(state.handles[player]||"")+'"><button class="aliasopt" data-a="opt-handle">'+(state.opt[player]?'✓ Reveal after vote':'Handle stays private')+'</button></div><div class="push"></div></div><div class="actions"><button class="btn flat small" data-a="choose">BACK</button><button class="btn small" data-a="save-blend">'+(player?'LOCK B · JUDGE →':'LOCK A · PASS →')+'</button></div></div>';
+}
+function vote(){
+var c=C.find(function(x){return x.id===state.challengeId})||selected(),first=BY[c.required[0]],second=BY[c.required[1]],r=state.flow==="heads"&&state.battleA!==null&&state.battleB!==null?{a:state.battleA,b:state.battleB}:peerRatios(c);
+if(!state.judgePrepared){return '<div class="frame">'+topLine('POURER <em>ONLY.</em>','03 / PREPARE BLIND')+'<p class="sub">A friend prepares both samples. The judge must not see the recipes.</p><div class="panel ornate table"><div class="eyebrow">PRIVATE RECIPES · DO NOT SHOW JUDGE</div><h2 class="table-title">Prepare the flight.</h2><div class="table-bottle-list"><span class="bottle-tag">'+e(first.name)+'</span><span class="bottle-tag">'+e(second.name)+'</span></div><div class="pourline"><strong>GLASS A</strong><span>'+(r.a/5)+' mL / '+((100-r.a)/5)+' mL</span></div><div class="pourline"><strong>GLASS B</strong><span>'+(r.b/5)+' mL / '+((100-r.b)/5)+' mL</span></div><p class="sub">First amount = first bottle. Second amount = second bottle. 20 mL per glass.</p><div class="push"></div><p class="sub">Label the glasses A and B. Hide these recipes before handing the phone to a judge.</p></div><div class="actions"><button class="btn flat small" data-a="choose">BACK</button><button class="btn small" data-a="prepared">HIDE · START JUDGING →</button></div></div>';}
+return '<div class="frame">'+topLine('BLIND <em>TASTING.</em>','LEVEL '+state.level+' / 3')+'<div class="level-tabs">'+[1,2,3].map(function(n){return '<button class="level-tab '+(n===state.level?'active':'')+'" data-a="level" data-level="'+n+'">LV '+n+'<small>'+(state.coins.includes(n)?'✦ ':'')+(n===1?'DISCOVERER':n===2?'SEASONED':'MECHANIC')+'</small></button>'}).join("")+'</div><div class="panel sensory-panel">'+scoreRow("nose","NOSE")+scoreRow("palate","PALATE")+(state.level>=2?scoreRow("finish","FINISH QUALITY"):'')+(state.level>=3?'<div class="timer-area"><div class="s-top"><strong>FINISH LENGTH</strong><span>SECONDS</span></div><div class="timer-pair">'+["A","B"].map(function(g){var secs=state.finishSeconds[g],run=state.finishClock&&state.finishClock.glass===g;return '<button data-a="finish-timer" data-glass="'+g+'" class="timer-button"><b>'+g+'</b> '+(run?'STOP':secs!=null?secs.toFixed(1)+'s · RETIME':'START')+'</button>'}).join("")+'</div><p class="scorefine">Start when the sip ends. Stop when flavor fades.</p></div>':'')+'<div class="winner-area"><span class="eyebrow">OVERALL FAVORITE</span><div class="votegrid mini-vote"><button class="vote '+(state.scorePick==="A"?'selected':'')+'" data-a="score-pick" data-pick="A">A<small>'+(state.scorePick==="A"?'✓ PICKED':'POUR A')+'</small></button><button class="vote '+(state.scorePick==="B"?'selected':'')+'" data-a="score-pick" data-pick="B">B<small>'+(state.scorePick==="B"?'✓ PICKED':'POUR B')+'</small></button></div></div><div class="score-lesson"><span>✦ '+LESSONS[state.level].coin+'</span><button data-a="lesson-open" data-level="'+state.level+'">REPLAY LESSON</button></div></div><div class="actions"><button class="btn flat small" data-a="choose">BACK</button><button class="btn small" data-a="submit-score" '+(scoreReady()?'':'disabled')+'>LOCK MY SCORE →</button></div></div>';
+}
+function result(){var judged=!!state.lastPick&&state.judgePrepared;return '<div class="frame">'+topLine(judged?'BALLOT <em>LOCKED.</em>':'TABLE <em>COMPLETE.</em>','LOCAL DEMO')+'<div class="panel ornate result"><div class="medal">✦</div><span class="eyebrow">'+(judged?'LEVEL '+state.level+' TASTING COMPLETE':'RECIPE SAVED')+'</span><h2 class="headline">'+(judged?'GLASS '+state.lastPick:'SAVED')+'</h2>'+(judged?'<p class="sub center">NOSE: '+relative(state.sensory.nose)+' / PALATE: '+relative(state.sensory.palate)+(state.level>=2?' / FINISH: '+relative(state.sensory.finish):'')+'</p>':'')+'<span class="chip">✦ '+LESSONS[state.level].coin+'</span><p class="sub center">'+e(state.lastResult)+'</p><p class="scorefine">Official result reveals and MIXXTANK discussions happen only after voting closes.</p><span class="chip">LOCAL DEMO · NOT VERIFIED</span></div><div class="actions"><button class="btn flat small" data-a="lobby">HOME</button><button class="btn small" data-a="next-round">NEXT ROUND →</button></div></div>'}
+function age(){return '<div class="age-screen"><div class="age-inner"><div class="age-brand">'+BG_LOGO+'</div><div class="eyebrow">THE WHISKEY GAME</div><h1 class="headline">YOUR SEAT <em>AWAITS.</em></h1><p class="sub center">This whiskey game is for adults 21 or older. The current experience is a prototype, not an active contest.</p><button class="btn" data-a="confirm-age">I AM 21 OR OLDER</button><button class="btn dark small" data-a="decline-age">I AM UNDER 21</button><p class="sub center" style="font-size:10px">Please enjoy responsibly. No purchases or real prizes in this demo.</p></div></div>'}
+function render(){var page=state.view==="entry"?entry():state.view==="na"?naMarket():state.view==="finals"?finals():state.view==="bar"?bottlePage():state.view==="coins"?vault():state.view==="table"?(state.phase==="lesson"?lesson():(state.phase==="play"||state.phase==="playB")?blend():state.phase==="vote"?vote():state.phase==="result"?result():choose()):lobby();root.innerHTML='<div class="shell">'+header()+'<main class="content">'+page+'</main>'+footer()+(state.age?'':age())+'</div>';store();}
+function nextGame(){state.phase="choose";state.challengeIndex=0;state.view="table";render()}
+root.addEventListener("click",function(ev){var t=ev.target.closest("[data-a]");if(!t)return;var a=t.dataset.a;
+if(a==="confirm-age"){state.age=true;state.view="entry";render();return}
+if(a==="decline-age"){root.innerHTML='<div class="shell"><div class="age-screen"><div class="age-inner"><h1 class="headline">TAKE CARE.</h1><p class="sub">This experience is for adults 21 and older.</p></div></div></div>';return}
+if(!state.age)return;
+if(a==="lobby"){state.view="lobby";state.phase="choose"}
+if(a==="entry"){state.view="entry";state.phase="choose"}
+if(a==="enter-real"){state.view="lobby";state.phase="choose"}
+if(a==="enter-na"){state.view="na";state.naPick="";state.naConfidence=3}
+if(a==="na-mode"){if(state.view==="na"&&["practice","upcoming"].includes(t.dataset.mode)){state.naMode=t.dataset.mode;state.naPick="";state.naConfidence=3;state.naIndex=0;if(state.naMode==="practice"&&practicePoints()<targetMin(state.naTarget))state.naTarget="crowd"}}
+if(a==="finals"){state.view="finals"}
+if(a==="na-target"){if(state.view==="na"&&["crowd","matt","kaynon"].includes(t.dataset.target)&&(state.naMode!=="practice"||practicePoints()>=targetMin(t.dataset.target))){state.naTarget=t.dataset.target;state.naPick="";state.naConfidence=3;state.naIndex=0}}
+if(a==="na-pick"){var pp=naPair();if(state.view==="na"&&!naSaved(pp)&&[pp.a,pp.b].includes(t.dataset.id))state.naPick=t.dataset.id}
+if(a==="na-lock"){var pp=naPair();if(state.view==="na"&&!naSaved(pp)&&[pp.a,pp.b].includes(state.naPick)){var record={matchupId:pp.id,target:state.naTarget,bottleA:pp.a,bottleB:pp.b,pick:state.naPick,confidence:state.naConfidence,category:"no-alcohol-forecast",status:state.naMode==="practice"?"practice_pending":"awaiting_verified_results",verified:false,source:"illustrative_clues_only",at:new Date().toISOString()};if(state.naMode==="practice")state.practicePredictions.push(record);else state.predictions.push(record);state.naPick=""}}
+if(a==="na-reveal"){var rp=naPair(),saved=naSaved(rp);if(state.view==="na"&&state.naMode==="practice"&&saved&&saved.status==="practice_pending"){saved.practiceWinner=NA_DEMO_WINNERS[rp.id][state.naTarget];saved.earned=saved.pick===saved.practiceWinner?100:0;saved.status="practice_resolved";saved.isSimulated=true}}
+if(a==="na-next"){if(state.view==="na"){var next=state.naIndex;for(var ix=0;ix<NA_MATCHUPS.length;ix++){next=(next+1)%NA_MATCHUPS.length;if(!naSaved(NA_MATCHUPS[next]))break}state.naIndex=next;state.naPick="";state.naConfidence=3}}
+if(a==="bar"){state.view="bar"}
+if(a==="coins"){state.view="coins"}
+if(a==="host"){state.host=state.host==="kaynon"?"matt":"kaynon"}
+if(a==="bar-prev"){state.barPage=(state.barPage+4)%5}
+if(a==="bar-next"){state.barPage=(state.barPage+1)%5}
+if(a==="toggle"){var id=t.dataset.id;state.owned=state.owned.includes(id)?state.owned.filter(function(x){return x!==id}):state.owned.concat([id])}
+if(a==="mode"){state.mode=t.dataset.mode;state.challengeIndex=0;state.phase="choose";state.view="table";state.flow="peer";state.battleA=null;state.battleB=null;state.lastPick=""}
+if(a==="prev-challenge"){var len=possible(state.mode).length;state.challengeIndex=(state.challengeIndex+len-1)%len}
+if(a==="next-challenge"){state.challengeIndex=(state.challengeIndex+1)%possible(state.mode).length}
+if(a==="find-missing"){var c=selected();var miss=missing(c)[0];if(miss){state.barPage=Math.floor(B.findIndex(function(b){return b.id===miss})/4);state.view="bar"}}
+if(a==="start"){var c=selected();if(!ready(c))return;state.challengeId=c.id;state.ratio=50;state.flow=state.mode==="play"?"heads":"peer";state.battleA=null;state.battleB=null;state.lastPick="";state.handles=["",""];state.opt=[false,false];state.phase=state.mode==="play"?"play":"vote";state.judgePrepared=false;state.scorePick="";state.sensory={nose:null,palate:null,finish:null};state.finishSeconds={A:null,B:null};state.finishClock=null;state.level=1}
+if(a==="choose"){state.phase="choose";state.judgePrepared=false}
+if(a==="opt-handle"){var ix=state.phase==="playB"?1:0;state.opt[ix]=!state.opt[ix]}
+if(a==="prepared"){var prep=C.find(function(x){return x.id===state.challengeId});if((state.mode==="judge"||state.flow==="heads")&&prep&&ready(prep)){state.judgePrepared=true;if(!state.coins.includes(1))startLesson(1,"vote")}}
+if(a==="save-blend"){var c=C.find(function(x){return x.id===state.challengeId});if(state.flow==="heads"&&state.phase==="play"){state.battleA=state.ratio;state.ratio=50;state.phase="playB"}else if(state.flow==="heads"&&state.phase==="playB"){state.battleB=state.ratio;state.judgePrepared=false;state.phase="vote";state.scorePick="";state.sensory={nose:null,palate:null,finish:null};state.finishSeconds={A:null,B:null};state.finishClock=null;state.level=1}else{state.recipes.push({id:c.id,ratio:state.ratio});state.lastResult="Blend saved locally";state.phase="result"}}
+if(a==="level"){var n=Number(t.dataset.level);if(n>=1&&n<=3&&state.judgePrepared){if(state.coins.includes(n)){state.level=n;state.finishClock=null}else startLesson(n,"vote")}}
+if(a==="lesson-open"){var n=Number(t.dataset.level);if(n>=1&&n<=3)startLesson(n,state.view==="coins"?"coins":"vote")}
+if(a==="lesson-next"){state.lessonStep=1}
+if(a==="lesson-back"){if(state.lessonStep)state.lessonStep=0;else if(state.lessonFrom==="coins")state.view="coins";else state.phase="vote"}
+if(a==="lesson-done"){if(state.lessonStep===1){if(!state.coins.includes(state.lessonLevel))state.coins.push(state.lessonLevel);state.coins.sort();state.level=state.lessonLevel;state.phase="vote";if(state.lessonFrom==="coins")state.view="coins"}}
+if(a==="score-pick"){if(state.judgePrepared&&["A","B"].includes(t.dataset.pick))state.scorePick=t.dataset.pick}
+if(a==="finish-timer"){var g=t.dataset.glass;if(state.level===3&&["A","B"].includes(g)){if(state.finishClock){if(state.finishClock.glass===g){state.finishSeconds[g]=Math.min(300,Math.max(.1,Math.round((Date.now()-state.finishClock.at)/100)/10));state.finishClock=null}}else{state.finishSeconds[g]=null;state.finishClock={glass:g,at:Date.now()}}}}
+if(a==="submit-score"){var vc=C.find(function(x){return x.id===state.challengeId});if(!state.judgePrepared||!vc||!ready(vc)||state.phase!=="vote"||!scoreReady()||!state.coins.includes(state.level))return;state.ballots.push({challengeId:vc.id,mode:state.flow==="heads"?"blend-headsup":"peer-blend",selected:state.scorePick,level:state.level,sensory:{nose:state.sensory.nose,palate:state.sensory.palate,finish:state.level>=2?state.sensory.finish:null},finishSeconds:state.level>=3?{A:state.finishSeconds.A,B:state.finishSeconds.B}:null,verified:false,at:new Date().toISOString()});state.votes++;state.lastPick=state.scorePick;state.lastResult="This tasting and its attributes were saved on your device. No live network score was submitted.";state.phase="result"}
+if(a==="next-round"){state.challengeIndex=(state.challengeIndex+1)%possible(state.mode).length;state.phase="choose";state.judgePrepared=false;state.flow="peer";state.lastPick=""}
+render();
+});
+root.addEventListener("input",function(ev){if(ev.target.id==="na-confidence"){state.naConfidence=Math.max(1,Math.min(5,Number(ev.target.value)||1));var lbl=root.querySelector("#na-confidence-label");if(lbl)lbl.textContent=state.naConfidence+"/5 · "+["","JUST A GUESS","LEANING THIS WAY","A GOOD HUNCH","VERY CONFIDENT","I AM CALLING IT"][state.naConfidence];store();return}if(ev.target.dataset&&ev.target.dataset.field){var field=ev.target.dataset.field;if(["nose","palate","finish"].includes(field)){state.sensory[field]=Number(ev.target.value);var lbl=root.querySelector("#lbl-"+field);if(lbl)lbl.textContent=relative(state.sensory[field]);store()}return}if(ev.target.id==="score-edge"){state.scoreEdge=Math.max(1,Math.min(5,Number(ev.target.value)||1));var l=root.querySelector("#score-edge-label");if(l)l.textContent=state.scoreEdge+" / 5 · "+["","VERY CLOSE","SLIGHT EDGE","CLEAR EDGE","STRONG EDGE","NO CONTEST"][state.scoreEdge];store();return}if(ev.target.id==="contestant-handle"){state.handles[state.phase==="playB"?1:0]=ev.target.value.slice(0,20);store();return}if(ev.target.id==="blend-range"){state.ratio=Number(ev.target.value);var ring=root.querySelector("#ratio-ring"),txt=root.querySelector("#ratio-text"),f=root.querySelector("#firstlabel"),s=root.querySelector("#secondlabel");var c=C.find(function(x){return x.id===state.challengeId});if(ring)ring.style.setProperty("--fill",state.ratio+"%");if(txt)txt.innerHTML=state.ratio+'%<small>FIRST BOTTLE</small>';if(f)f.textContent=BY[c.required[0]].name+' · '+state.ratio+'%';if(s)s.textContent=BY[c.required[1]].name+' · '+(100-state.ratio)+'%';store()}});
+render();
+})();
+</script>
+</body>
+</html>
