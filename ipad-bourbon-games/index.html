@@ -123,6 +123,39 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--goldhi);outline
 .hidden{display:none!important}
 @media(max-height:750px){.top{height:calc(53px + var(--safe-t));min-height:calc(53px + var(--safe-t));padding:calc(6px + var(--safe-t)) 23px 5px}.foot{min-height:calc(42px + var(--safe-b));padding-bottom:calc(5px + var(--safe-b))}.content{padding-top:0}.frame{gap:7px}.hero .headline{font-size:43px}.hero p{font-size:11px}.btn{min-height:50px}.playbtn{min-height:61px}.crest{width:95px;height:95px}.crest b{font-size:48px}.headline{font-size:34px}.selector{gap:7px}.bottlechoice{padding:7px 6px}.bottlechoice .bottle-art{height:55px}.table{padding:12px}.table-title{font-size:28px}.ratio{height:130px;width:130px}.ratio-text{font-size:33px}.medal{width:84px;height:84px;font-size:48px}}
 @media(max-height:610px){.hero{padding:0}.crest{width:70px;height:70px;min-width:70px;min-height:70px}.crest b{font-size:30px}.crest small{bottom:8px}.hero .headline{font-size:36px;margin:3px}.home-buttons{gap:6px}.playbtn{min-height:54px}.selector{gap:5px}.bottlechoice .bottle-art{height:36px;width:25px}.bottle-art:before{width:9px;left:6px}.bottle-art:after{font-size:8px;inset:14px 1px 6px}.bottlechoice .name{font-size:10px}.table-title{font-size:24px}.ratio{width:105px;height:105px}.ratio-text{font-size:29px}}
+/* Portrait phone sandbox. Keep one consistent 390 x 844 visual canvas on tablets and desktops. */
+@media (min-width:560px) {
+  #root {padding:12px; background:radial-gradient(ellipse at center,#1c3029 0%,#090e11 62%);}
+  .shell {
+    width:auto;
+    height:min(844px,calc(100dvh - 28px));
+    aspect-ratio:390 / 844;
+    max-width:390px;
+    max-height:calc(100dvh - 28px);
+    border:5px solid #262e2c;
+    border-radius:38px;
+    box-shadow:0 0 0 1px rgba(241,203,130,.52),0 30px 90px #000e;
+  }
+  .shell:after {inset:9px;border-radius:25px}
+}
+/* On actual iPhones, use all of the available portrait screen area. */
+@media (max-width:559px) {
+  #root {padding:0}
+  .shell {width:100%;max-width:none;height:100dvh;border:0;border-radius:0}
+}
+/* Landscape phones still display the portrait game, scaled to the device height. */
+@media (orientation:landscape) and (max-height:560px) {
+  #root {padding:7px}
+  .shell {
+    width:auto;
+    height:calc(100dvh - 14px);
+    aspect-ratio:390 / 844;
+    max-width:390px;
+    border:3px solid #262e2c;
+    border-radius:26px;
+    box-shadow:0 0 0 1px rgba(241,203,130,.4),0 15px 55px #000a;
+  }
+}
 @media(prefers-reduced-motion:reduce){.frame{animation:none}}
 </style>
 </head>
