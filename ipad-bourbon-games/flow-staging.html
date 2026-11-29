@@ -373,7 +373,7 @@ var HEADS_SEASON_END="DECEMBER 31, 2027";
 function playerLabel(){return "PLAYER "+state.player.slice(1)}
 function myBlends(){return state.blendEntries.filter(function(x){return x.author===state.player})}
 function myJudgments(){return state.blendJudgments.filter(function(x){return x.judge===state.player&&x.demoCredit})}
-function blendGate(){var n=myBlends().length,j=myJudgments().length;return {entries:n,j:j,open:n===0||j>=2*n,done:n?Math.max(0,Math.min(2,j-2*(n-1))):0,needed:n?Math.max(0,2*n-j):0}}
+function blendGate(){var n=myBlends().length,j=myJudgments().length;return {entries:n,j:j,open:n===0||j>=2*n,done:n?Math.max(0,Math.min(2,j-2*(n-1))):Math.min(2,j),needed:n?Math.max(0,2*n-j):0}}
 function entryReady(x){return x.bottles.every(function(id){return state.owned.includes(id)})}
 function judgeQueue(){return state.blendEntries.filter(function(x){return x.author!==state.player&&!state.blendJudgments.some(function(j){return j.judge===state.player&&j.blendId===x.id})}).sort(function(a,b){return Number(entryReady(b))-Number(entryReady(a))||a.id-b.id})}
 function activeBlend(){return state.blendEntries.find(function(x){return x.id===state.activeBlendId})||null}
@@ -446,7 +446,7 @@ return '<div class="frame">'+topLine('SCORE <em>BLEND.</em>','BLIND JUDGING · L
 function result(){
 var judge=state.resultType==="judge",g=blendGate();return '<div class="frame">'+topLine(judge?'JUDGMENT <em>LOCKED.</em>':'BLEND <em>SUBMITTED.</em>','LOCAL DEMO · NO NETWORK')+
 '<div class="panel ornate result"><div class="medal">★</div><span class="eyebrow">'+(judge?'ONE BLEND JUDGED':'RECIPE ADDED TO QUEUE')+'</span><h2 class="headline">'+(judge?g.done+' / 2':e(state.lastResult))+'</h2>'+
-'<p class="sub center">'+(judge?(g.open?'YOUR NEXT BLEND IS UNLOCKED.':'JUDGE '+g.needed+' MORE DIFFERENT BLEND'+(g.needed===1?'':'S')+' TO UNLOCK.'):'Judges will see this recipe only if they own the bottles. You cannot judge your own entry.')+'</p>'+
+'<p class="sub center">'+(judge?(g.entries===0?'YOUR FIRST FREE BLEND IS OPEN; JUDGMENTS BANKED.':g.open?'YOUR NEXT BLEND IS UNLOCKED.':'JUDGE '+g.needed+' MORE DIFFERENT BLEND'+(g.needed===1?'':'S')+' TO UNLOCK.'):'Judges will see this recipe only if they own the bottles. You cannot judge your own entry.')+'</p>'+
 '<span class="chip">NOT A LIVE COMPETITION</span><p class="scorefine">Switch among three local test players to simulate submitted blends and judging. No real multi-device database yet.</p></div>'+
 '<div class="actions"><button class="btn flat small" data-a="lobby">HOME</button><button class="btn small" data-a="mode" data-mode="'+(judge&&g.open?'play':'judge')+'">'+(judge&&g.open?'NEXT BLEND →':'JUDGE BLENDS →')+'</button></div></div>'}
 function headPairKey(a,b){return [a,b].sort().join("|")}
@@ -471,7 +471,7 @@ return '<div class="frame">'+topLine('YOUR <em>HEADS-UP.</em>','TASTE · CRITIQU
 '<div class="actions"><button class="btn flat small" data-a="heads-back">BACK</button><button class="btn small" data-a="heads-save" '+(state.headsPick&&state.headsPredict&&state.headsCritique.trim()?'':'disabled')+'>LOCK MY CRITIQUE →</button></div></div>'}
 function headResult(){var last=state.headsEntries.filter(function(x){return x.player===state.player}).slice(-1)[0];return '<div class="frame">'+topLine('HEADS-UP <em>LOCKED.</em>','2027 SEASON · PENDING')+
 '<div class="panel ornate result"><div class="medal">♠</div><span class="eyebrow">CRITIQUE RECORDED LOCALLY</span><h2 class="headline">YOUR PICK: '+(last?last.pick:"?")+'</h2>'+
-'<p class="sub center">Your winner prediction is pending until a real crowd result can be verified. No points were awarded.</p><span class="chip">SEASON CLOSES DECEMBER 31, 2027</span>'+
+'<p class="sub center">'+(last?('GLASS A: '+e(BY[last.bottles[0]].name)+' · GLASS B: '+e(BY[last.bottles[1]].name)):'')+'</p><p class="sub center">Your winner prediction is pending until a real crowd result can be verified. No points were awarded.</p><span class="chip">SEASON CLOSES DECEMBER 31, 2027</span>'+
 '<p class="scorefine">Both whiskey products remain eligible all season. This prototype does not publish rankings or compare other players yet.</p></div>'+
 '<div class="actions"><button class="btn flat small" data-a="lobby">HOME</button><button class="btn small" data-a="heads-back">NEW HEADS-UP →</button></div></div>'}
 function age(){return '<div class="age-screen"><div class="age-inner"><div class="age-brand">'+BG_LOGO+'</div><div class="eyebrow">THE WHISKEY GAME</div><h1 class="headline">YOUR SEAT <em>AWAITS.</em></h1><p class="sub center">This whiskey game is for adults 21 or older. The current experience is a prototype, not an active contest.</p><button class="btn" data-a="confirm-age">I AM 21 OR OLDER</button><button class="btn dark small" data-a="decline-age">I AM UNDER 21</button><p class="sub center" style="font-size:10px">Please enjoy responsibly. No purchases or real prizes in this demo.</p></div></div>'}
