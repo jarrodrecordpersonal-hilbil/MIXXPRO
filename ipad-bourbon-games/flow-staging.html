@@ -222,6 +222,23 @@ body{background:radial-gradient(ellipse at 50% 0%,#224450 0%,#07161f 72%)}
 .na-question,.na-title{color:#ffb28b}
 @media(max-height:750px){.hero-brand{width:min(162px,58%)}.entry-hero .hero-brand{width:min(145px,52%)}.age-brand{width:162px}.brand-mark{width:82px}.brand-kicker{font-size:7px}}
 @media(max-height:610px){.hero-brand{width:min(118px,48%)}.entry-hero .hero-brand{width:min(112px,42%)}.age-brand{width:130px}.brand-mark{width:75px}.brand-kicker{font-size:7px}}
+
+/* Heads-Up vs. Blending: two independent products inside Bourbon Games. */
+.blend-pulse{display:flex;justify-content:space-between;align-items:center;gap:9px;padding:9px 13px;border:1px solid rgba(243,129,91,.45);border-radius:11px;background:linear-gradient(120deg,#173640,#243e43)}
+.blend-pulse span{color:#c4d7d6;font-size:9px;font-weight:850;letter-spacing:.06em}.blend-pulse b{color:#ffb092;font-size:10px;font-weight:950}
+.lobby .hero{padding:0 8px}.lobby .home-buttons{gap:8px}.lobby .playbtn{min-height:60px;padding:9px 13px}.lobby .playbtn b{font-size:13px}.lobby .playbtn small{font-size:10px}.lobby .playbtn .symbol{font-size:24px;min-width:36px;padding-right:11px}
+.wait-card{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:16px;padding:19px 17px;text-align:center;background:linear-gradient(145deg,#233f49,#0e2632);border:1px solid #bc7863;border-radius:17px}
+.wait-card .sub{max-width:310px;line-height:1.55}.wait-card .table-title{font-size:28px;line-height:1.12}.wait-card .chip{font-size:9px}
+.queue-emblem{font:700 63px Georgia,serif;color:#f6916c;text-shadow:0 0 30px #ed795a50}
+.queue-meter{height:9px;width:100%;background:#304b53;border-radius:9px;overflow:hidden;border:1px solid #517582}.queue-meter i{display:block;height:100%;background:linear-gradient(90deg,#cf6746,#ffb48c)}
+.queue-reserve{display:flex;align-items:center;justify-content:space-between;gap:5px;color:#e2c9ae;font-size:10px;font-weight:800;padding:8px 0}.queue-reserve button{border:1px solid #c08a75;border-radius:7px;background:#1c3540;color:#ffc3a8;min-height:31px;padding:4px 11px;font-size:10px;font-weight:800}
+.composer{gap:7px;padding:10px 14px}.composer .ratio{width:108px;height:108px;max-width:16dvh;max-height:16dvh;margin:0 auto 5px}.composer .ratio-text{font-size:29px}.composer .ratio-text small{font-size:8px}.composer .range{min-height:26px;margin:0}
+.blend-select{display:flex;flex-direction:column;gap:5px;width:100%}.blend-select label{font-size:9px;font-weight:900;color:#ffb092;letter-spacing:.1em}.blend-select select,.blend-select input,.blend-select textarea{width:100%;max-width:100%;border:1px solid #527180;background:#102833;border-radius:8px;color:#f4ebdf;font-size:13px;min-height:41px;padding:8px 10px;outline-color:#ffa589}.blend-select select{white-space:nowrap}.blend-select textarea{min-height:71px;resize:vertical;line-height:1.4;font-size:13px}.blend-select input::placeholder,.blend-select textarea::placeholder{color:#859da5}
+.composer .blend-names{font-size:10px}.composer .scorefine{font-size:10px}
+.two-options{display:grid;grid-template-columns:1fr 1fr;gap:8px}.two-options button{min-height:43px;border:1px solid #c38b73;background:#19343d;color:#f5d8c0;border-radius:9px;font-size:11px;font-weight:900}.two-options button.on{background:#f08b68;color:#1c3035;border-color:#ffcfaa}
+.heads-panel{gap:9px}.heads-panel .mini-vote{margin:0}.heads-panel .mini-vote .vote{min-height:73px;font-size:42px}.heads-panel .s-row{gap:2px}
+@media(max-height:750px){.lobby .home-buttons{gap:5px}.lobby .playbtn{min-height:53px;padding:7px 10px}.lobby .playbtn small{font-size:9px}.lobby .hero-brand{width:min(140px,50%)}.lobby .hero .headline{font-size:39px}.blend-pulse{padding:6px 9px}.composer .ratio{width:87px;height:87px}.composer .ratio-text{font-size:23px}.composer .blend-select select,.composer .blend-select input{min-height:33px}.wait-card{padding:10px;gap:9px}.queue-emblem{font-size:48px}.heads-panel .mini-vote .vote{min-height:55px}.blend-select textarea{min-height:57px}.two-options button{min-height:35px}}
+@media(max-height:620px){.content{overflow-y:auto;overscroll-behavior:contain}.frame{overflow-y:auto;min-height:100%}.lobby .hero-brand{width:96px}.lobby .hero .headline{font-size:33px}.lobby .playbtn{min-height:47px}.lobby .playbtn b{font-size:11px}.lobby .playbtn small{font-size:9px}.composer .ratio{width:69px;height:69px}.composer .ratio-text{font-size:19px}.composer .blend-select label{font-size:8px}}
 @media(prefers-reduced-motion:reduce){.frame{animation:none}}
 </style>
 </head>
@@ -255,17 +272,7 @@ var B=[
 {id:"redemption",name:"Redemption Bourbon",style:"Bourbon"}];
 var BY={};B.forEach(function(x){BY[x.id]=x});
 var OTHER=B.filter(function(x){return !x.feature}).map(function(x){return x.id});
-var C=[];var num=0;
-function add(title,type,required,bk){C.push({id:"G"+(++num),title:title,type:type,required:Array.from(new Set(required)),bk:bk})}
-for(var i=0;i<10;i++)add("The King vs "+BY[OTHER[i]].name,"play",["bk",OTHER[i]],true);
-for(i=0;i<7;i++)add("Matt's Gold Recipe "+(i+1),"play",["bk",OTHER[(i+3)%19]],true);
-for(i=0;i<5;i++)add("The King's Blind Flight "+(i+1),"judge",["bk",OTHER[(i+7)%19]],true);
-for(i=0;i<3;i++)add("King's Skill Test "+(i+1),"skill",["bk"],true);
-for(i=0;i<30;i++)add("Whiskey Duel "+(i+1),"play",[OTHER[i%19],OTHER[(i*3+5)%19]],false);
-for(i=0;i<20;i++){var x=OTHER[(i+2)%19],y=OTHER[(i*5+3)%19];add("Peer Blend Duel "+(i+1),"judge",[x,x===y?OTHER[(i+6)%19]:y],false);}
-for(i=0;i<15;i++)add("Matt's Mix "+(i+1),"play",[OTHER[(i+4)%19],OTHER[(i*4+9)%19]],false);
-for(i=0;i<10;i++)add("Concept Clash "+(i+1),"concept",[],false);
-if(C.length!==100||C.filter(function(x){return x.bk}).length!==25)throw Error("Inventory error");
+var C=[]; /* No synthetic judging challenges. The queue is submission-driven. */
 var state={age:false,view:"lobby",mode:"play",phase:"choose",owned:[],barPage:0,challengeIndex:0,challengeId:null,ratio:50,lastResult:"",host:"kaynon",recipes:[],votes:0,judgePrepared:false,flow:"peer",battleA:null,battleB:null,lastPick:"",handles:["",""],opt:[false,false],scorePick:"",scoreEdge:3,scoreTags:[],ballots:[],level:1,coins:[],lessonLevel:1,lessonStep:0,lessonFrom:"vote",sensory:{nose:null,palate:null,finish:null},finishSeconds:{A:null,B:null},finishClock:null,naIndex:0,naTarget:"crowd",naPick:"",naConfidence:3,predictions:[],naMode:"practice",practicePredictions:[],flowVersion:2,player:"p1",playerBars:{p1:[],p2:[],p3:[]},blendEntries:[],blendJudgments:[],judgeReservations:[],draftA:"",draftB:"",draftName:"",queueIndex:0,activeBlendId:null,overall:null,resultType:"",headsEntries:[],headsA:"",headsB:"",headsPick:"",headsPredict:"",headsEdge:3,headsCritique:"",headsPrepared:false};
 try{var saved=JSON.parse(localStorage.getItem(KEY)||"{}");state=Object.assign(state,saved);state.owned=(Array.isArray(saved.owned)?saved.owned:state.owned).filter(function(x){return !!BY[x]});state.handles=Array.isArray(saved.handles)?saved.handles.slice(0,2):["",""];state.opt=Array.isArray(saved.opt)?saved.opt.slice(0,2):[false,false];state.scoreTags=Array.isArray(saved.scoreTags)?saved.scoreTags.slice(0,2):[];state.ballots=Array.isArray(saved.ballots)?saved.ballots:[];state.scoreEdge=Math.max(1,Math.min(5,Number(state.scoreEdge)||3));state.coins=(Array.isArray(state.coins)?state.coins:[]).filter(function(x){return x>=1&&x<=3});state.level=Math.max(1,Math.min(3,Number(state.level)||1));state.sensory=Object.assign({nose:null,palate:null,finish:null},state.sensory||{});state.finishSeconds=Object.assign({A:null,B:null},state.finishSeconds||{});state.finishClock=null;state.predictions=Array.isArray(state.predictions)?state.predictions:[];state.naIndex=Math.max(0,Number(state.naIndex)||0);state.naTarget=["crowd","matt","kaynon"].includes(state.naTarget)?state.naTarget:"crowd";state.naConfidence=Math.max(1,Math.min(5,Number(state.naConfidence)||3));state.practicePredictions=Array.isArray(state.practicePredictions)?state.practicePredictions:[];state.naMode=state.naMode==="upcoming"?"upcoming":"practice";}catch(err){}
 if(!saved||saved.flowVersion!==2){state.player="p1";state.playerBars={p1:[],p2:[],p3:[]};state.owned=[];state.blendEntries=[];state.blendJudgments=[];state.judgeReservations=[];state.headsEntries=[]}
@@ -417,7 +424,7 @@ return '<div class="frame">'+topLine('YOUR <em>BLEND.</em>',g.entries===0?'FREE 
 '<div class="blend-select"><label>FIRST BOTTLE</label><select id="draft-a">'+opts(state.draftA)+'</select></div><div class="blend-select"><label>SECOND BOTTLE</label><select id="draft-b">'+opts(state.draftB)+'</select></div>'+
 '<div class="ratio" id="ratio-ring" style="--fill:'+state.ratio+'%"><div class="ratio-text" id="ratio-text">'+state.ratio+'%<small>FIRST BOTTLE</small></div></div>'+
 '<input class="range" id="blend-range" type="range" min="5" max="95" step="5" value="'+state.ratio+'" aria-label="First ingredient share">'+
-'<div class="blend-names"><span>'+e(BY[state.draftA].name)+' · '+state.ratio+'%</span><span>'+e(BY[state.draftB].name)+' · '+(100-state.ratio)+'%</span></div>'+
+'<div class="blend-names"><span id="firstlabel">'+e(BY[state.draftA].name)+' · '+state.ratio+'%</span><span id="secondlabel">'+e(BY[state.draftB].name)+' · '+(100-state.ratio)+'%</span></div>'+
 '<div class="blend-select"><label>FUN BATTLE NAME (OPTIONAL)</label><input id="draft-name" maxlength="24" placeholder="'+fakeBattleName()+'" value="'+e(state.draftName)+'"></div>'+
 '<div class="push"></div><p class="scorefine">The judge does not see who made this recipe.</p></div>'+
 '<div class="actions"><button class="btn flat small" data-a="lobby">HOME</button><button class="btn small" data-a="submit-blend">SUBMIT BLEND →</button></div></div>'}
@@ -448,7 +455,7 @@ function headMenu(){
 if(state.owned.length<2)return '<div class="frame">'+topLine('WHISKEY <em>HEADS-UP.</em>','2027 SEASON')+'<div class="panel wait-card"><div class="queue-emblem">♠</div><h2 class="table-title">TWO WHISKEYS. ONE WINNER.</h2><p class="sub center">Add two commercial bottles to My Bar. Compare them blind, score the tasting and give your critique.</p><div class="push"></div><span class="chip">ALL PRODUCTS ELIGIBLE THROUGH DEC 31, 2027</span></div><div class="actions"><button class="btn flat small" data-a="lobby">HOME</button><button class="btn small" data-a="bar">SET UP MY BAR →</button></div></div>';
 if(!state.owned.includes(state.headsA))state.headsA=state.owned[0];if(!state.owned.includes(state.headsB)||state.headsA===state.headsB)state.headsB=state.owned.find(function(x){return x!==state.headsA});
 var opts=function(v){return state.owned.map(function(id){return '<option value="'+id+'" '+(id===v?'selected':'')+'>'+e(BY[id].name)+'</option>'}).join("")};
-return '<div class="frame">'+topLine('WHISKEY <em>HEADS-UP.</em>','2027 · ALL BOTTLES STAY IN THE RACE')+'<p class="sub">Compare commercial whiskey A vs. B. Both stay eligible through December 31, 2027.</p>'+
+return '<div class="frame">'+topLine('WHISKEY <em>HEADS-UP.</em>','THROUGH DEC 31, 2027 · NO ELIMINATIONS')+'<p class="sub">Compare commercial whiskey A vs. B. Both stay eligible through December 31, 2027.</p>'+
 '<div class="panel ornate table"><div class="eyebrow">BUILD YOUR OWN BLIND FLIGHT</div><div class="blend-select"><label>WHISKEY A</label><select id="heads-a">'+opts(state.headsA)+'</select></div><div class="blend-select"><label>WHISKEY B</label><select id="heads-b">'+opts(state.headsB)+'</select></div>'+
 '<div class="push"></div><p class="sub">A friend should prepare two coded pours. Give an honest critique and pick your favorite, then predict which bottle will win the verified crowd result.</p>'+
 '<span class="chip">NO ELIMINATIONS · NO VERIFIED WINNERS YET</span></div>'+
