@@ -15,7 +15,7 @@ if(!invite||invite.length<12){console.error("BG_INVITE_CODE must contain at leas
 fs.mkdirSync(path.dirname(dbPath),{recursive:true});
 const db=new DatabaseSync(dbPath);
 db.exec("PRAGMA foreign_keys=ON; PRAGMA journal_mode=WAL; PRAGMA busy_timeout=5000");
-db.exec(\`
+db.exec(`
 CREATE TABLE IF NOT EXISTS users (
  id TEXT PRIMARY KEY, email TEXT UNIQUE NOT NULL, handle TEXT UNIQUE NOT NULL,
  salt TEXT NOT NULL, pw_hash TEXT NOT NULL, judge_certified INTEGER NOT NULL DEFAULT 0,
@@ -48,7 +48,7 @@ CREATE TABLE IF NOT EXISTS moderation (
 CREATE INDEX IF NOT EXISTS sessions_expires ON sessions(expires_at);
 CREATE INDEX IF NOT EXISTS blends_by_author ON blends(author_id);
 CREATE INDEX IF NOT EXISTS judgments_by_judge ON judgments(judge_id);
-\`);
+`);
 const catalog=JSON.parse(fs.readFileSync(path.join(here,"catalog.json"),"utf8"));
 const seed=db.prepare("INSERT OR IGNORE INTO catalog(id,brand,name,style,created_at) VALUES(?,?,?,?,?)");
 for(const b of catalog)seed.run(b.id,b.brand||b.name,b.name,b.style||"Other",new Date().toISOString());
@@ -63,7 +63,7 @@ const stmt={
  eligible:db.prepare("SELECT id,status FROM catalog WHERE id=?"),
  countBlends:db.prepare("SELECT COUNT(*) n FROM blends WHERE author_id=?"),
  countJudgments:db.prepare("SELECT COUNT(*) n FROM judgments WHERE judge_id=?"),
- nextQueue:db.prepare(\`SELECT b.id,b.name,b.bottle_a,b.bottle_b,b.ratio,b.created_at,
+ nextQueue:db.prepare(`SELECT b.id,b.name,b.bottle_a,b.bottle_b,b.ratio,b.created_at,
  c1.name a_name,c2.name b_name,
  CASE WHEN ba.bottle_id IS NOT NULL AND bb.bottle_id IS NOT NULL THEN 1 ELSE 0 END ready
  FROM blends b
@@ -72,7 +72,7 @@ const stmt={
  LEFT JOIN bar bb ON bb.user_id=? AND bb.bottle_id=b.bottle_b
  WHERE b.author_id<>? AND b.status='open'
  AND NOT EXISTS(SELECT 1 FROM judgments j WHERE j.blend_id=b.id AND j.judge_id=?)
- ORDER BY ready DESC,b.created_at ASC LIMIT 200\`),
+ ORDER BY ready DESC,b.created_at ASC LIMIT 200`),
  myBlends:db.prepare("SELECT b.*,COUNT(j.id) judge_count,ROUND(AVG(j.overall),2) avg_overall FROM blends b LEFT JOIN judgments j ON j.blend_id=b.id WHERE b.author_id=? GROUP BY b.id ORDER BY b.created_at DESC"),
  myJudgments:db.prepare("SELECT COUNT(DISTINCT blend_id) n FROM judgments WHERE judge_id=?"),
  blendById:db.prepare("SELECT * FROM blends WHERE id=?"),
@@ -90,7 +90,7 @@ const currentUser=req=>{const t=sessionToken(req);if(!/^[a-f0-9]{64}$/.test(t))r
 const remoteRate=new Map();
 function rate(req,res){const ip=(req.socket.remoteAddress||"unknown").slice(0,60),time=Date.now(),x=remoteRate.get(ip)||{window:time,n:0};if(time-x.window>60000){x.window=time;x.n=0}x.n++;remoteRate.set(ip,x);if(x.n>100){error(res,429,"Too many requests");return false}return true}
 const readBody=async req=>{let chunks=[],size=0;for await(const chunk of req){size+=chunk.length;if(size>20000)throw Object.assign(new Error("Request too large"),{status:413});chunks.push(chunk)}try{return JSON.parse(Buffer.concat(chunks).toString("utf8"))}catch{throw Object.assign(new Error("Invalid JSON"),{status:400})}};
-function sendSession(res,user){const token=randomBytes(32).toString("hex");const expires=Date.now()+7*86400000;db.prepare("INSERT INTO sessions(token_hash,user_id,expires_at) VALUES(?,?,?)").run(hashToken(token),user.id,expires);return json(res,200,{user:{id:user.id,email:user.email,handle:user.handle,judgeCertified:!!user.judge_certified},storage:process.env.BG_STORAGE_MODE||"ephemeral"}, {"set-cookie":\`bg_session=\${token}; HttpOnly; SameSite=Lax; Path=/; Max-Age=604800\${secure?"; Secure":""}\`})}
+function sendSession(res,user){const token=randomBytes(32).toString("hex");const expires=Date.now()+7*86400000;db.prepare("INSERT INTO sessions(token_hash,user_id,expires_at) VALUES(?,?,?)").run(hashToken(token),user.id,expires);return json(res,200,{user:{id:user.id,email:user.email,handle:user.handle,judgeCertified:!!user.judge_certified},storage:process.env.BG_STORAGE_MODE||"ephemeral"}, {"set-cookie":`bg_session=${token}; HttpOnly; SameSite=Lax; Path=/; Max-Age=604800${secure?"; Secure":""}`})}
 function requireUser(req,res){const u=currentUser(req);if(!u)error(res,401,"Sign in required");return u}
 const replyState=(res,u)=>{
  const owned=stmt.bar.all(u.id);
@@ -100,7 +100,7 @@ const replyState=(res,u)=>{
  bar:owned,blends,judgmentCount:judged,gate:{firstFree:total===0,canSubmit:total===0||needed===0,needed,submitted:total},
  stats:stmt.publicStats.get(),storage:process.env.BG_STORAGE_MODE||"ephemeral"});
 };
-function checkOrigin(req,res){if(!["POST","PUT","DELETE","PATCH"].includes(req.method))return true;const origin=req.headers.origin; if(!origin)return true;let requestOrigin="";try{requestOrigin=new URL(origin).origin}catch{error(res,403,"Invalid request origin");return false}const expected=allowedHost||\`\${req.headers["x-forwarded-proto"]||"https"}://\${req.headers.host}\`;if(requestOrigin!==expected){error(res,403,"Cross-origin request blocked");return false}return true}
+function checkOrigin(req,res){if(!["POST","PUT","DELETE","PATCH"].includes(req.method))return true;const origin=req.headers.origin; if(!origin)return true;let requestOrigin="";try{requestOrigin=new URL(origin).origin}catch{error(res,403,"Invalid request origin");return false}const expected=allowedHost||`${req.headers["x-forwarded-proto"]||"https"}://${req.headers.host}`;if(requestOrigin!==expected){error(res,403,"Cross-origin request blocked");return false}return true}
 function admin(req){const key=process.env.BG_ADMIN_KEY||"";const provided=String(req.headers["x-bg-admin-key"]||"");return key.length>=24&&provided.length===key.length&&timingSafeEqual(Buffer.from(provided),Buffer.from(key))}
 const headers={"content-security-policy":"default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'","referrer-policy":"no-referrer","x-frame-options":"DENY"};
 const server=http.createServer(async(req,res)=>{
