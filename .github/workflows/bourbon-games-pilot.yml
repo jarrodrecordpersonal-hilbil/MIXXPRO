@@ -1,0 +1,20 @@
+name: Bourbon Games Shared Pilot
+on:
+  push:
+    branches:
+      - build/bourbon-games-shared-pilot
+  workflow_dispatch:
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.16.0'
+      - name: Syntax-check app and server
+        run: |
+          node --check bourbon-games-live/server.mjs
+          node --check bourbon-games-live/app.js
+      - name: Exercise three-player shared game flow
+        run: node --experimental-sqlite --test bourbon-games-live/test.mjs
