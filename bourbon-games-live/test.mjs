@@ -13,12 +13,12 @@ const port=probe.address().port;
 await new Promise(resolve=>probe.close(resolve));
 const url="http://127.0.0.1:"+port;
 const app=spawn(process.execPath,["--experimental-sqlite","bourbon-games-live/server.mjs"],{
- cwd:process.cwd(),env:{...process.env,PORT:String(port),BG_DB_PATH:path.join(tmp,"pilot.sqlite"),BG_INVITE_CODE:"test-invite-code-only",BG_STORAGE_MODE:"test",NODE_ENV:"test"},
+ cwd:process.cwd(),env:{...process.env,PORT:String(port),BG_DB_PATH:path.join(tmp,"pilot.sqlite"),BG_INVITE_CODE:"test-invite-code-only",BG_ADMIN_KEY:"test-admin-key-for-testing-only",BG_STORAGE_MODE:"test",NODE_ENV:"test"},
  stdio:["ignore","pipe","pipe"]});
 let stderr="",stdout="";app.stderr.on("data",x=>stderr+=x);app.stdout.on("data",x=>stdout+=x);
 async function ready(){for(let i=0;i<70;i++){try{const r=await fetch(url+"/api/health");if(r.ok)return}catch{}await new Promise(resolve=>setTimeout(resolve,120))}throw Error("Server not ready: "+stdout+"\n"+stderr)}
-const request=async(endpoint,{method="GET",body,cookie}={})=>{
- const res=await fetch(url+endpoint,{method,headers:{...(cookie?{cookie}:{}),...(body?{"content-type":"application/json"}:{})},body:body?JSON.stringify(body):undefined});
+const request=async(endpoint,{method="GET",body,cookie,adminKey}={})=>{
+ const res=await fetch(url+endpoint,{method,headers:{...(cookie?{cookie}:{}),...(adminKey?{"x-bg-admin-key":adminKey}:{}),...(body?{"content-type":"application/json"}:{})},body:body?JSON.stringify(body):undefined});
  const data=await res.json();return {code:res.status,data,cookie:res.headers.get("set-cookie")?.split(";")[0]};
 };
 try{await ready();
@@ -59,5 +59,39 @@ await test("Shared player pilot: registration, bar, qualification, judging gate"
  const community=await request("/api/community");assert.equal(community.data.stats.players,3);assert.deepEqual(community.data.officialLeaders,[]);
  const logout=await request("/api/auth/logout",{method:"POST",cookie:c});assert.equal(logout.code,200);
  const after=await request("/api/me",{cookie:c});assert.equal(after.code,401);
+});
+
+await test("Admin-controlled N/A forecasts: lock, verify, score and moderate",async()=>{
+ const key="test-admin-key-for-testing-only";
+ const admin=async(endpoint,body)=>request(endpoint,{method:body?"POST":"GET",adminKey:key,body});
+ const signup=await request("/api/auth/register",{method:"POST",body:{invite:"test-invite-code-only",email:"forecast@example.com",handle:"TestForecast",password:"test-passphrase-123",ageConfirmed:true}});
+ assert.equal(signup.code,200);const cookie=signup.cookie;
+ const badAdmin=await request("/api/admin/queue");assert.equal(badAdmin.code,403);
+ const adminQueue=await admin("/api/admin/queue");assert.equal(adminQueue.code,200);
+ const close=new Date(Date.now()+120000).toISOString();
+ const create=await admin("/api/admin/forecast",{action:"create",title:"Round 1 Live Matchup",bottleA:"makers",bottleB:"woodford",closesAt:close});
+ assert.equal(create.code,201,JSON.stringify(create.data));const matchId=create.data.id;
+ const forecasts=await request("/api/forecasts",{cookie});assert.equal(forecasts.code,200);assert.equal(forecasts.data.matches.length,1);assert.equal(forecasts.data.marketIq,0);
+ const first=await request("/api/forecasts",{method:"POST",cookie,body:{matchId,pick:"makers",confidence:4}});
+ assert.equal(first.code,201);assert.equal(first.data.redeemable,false);
+ const duplicate=await request("/api/forecasts",{method:"POST",cookie,body:{matchId,pick:"woodford",confidence:5}});assert.equal(duplicate.code,409);
+ const earlyResolve=await admin("/api/admin/forecast",{action:"resolve",id:matchId,winner:"makers",sourceNote:"Actual independent results from final judges"});
+ assert.equal(earlyResolve.code,403);
+ const { DatabaseSync }=await import("node:sqlite");
+ const writable=new DatabaseSync(path.join(tmp,"pilot.sqlite"));
+ writable.prepare("UPDATE forecast_matches SET closes_at=? WHERE id=?").run(Date.now()-1000,matchId);
+ writable.close();
+ const afterClose=await request("/api/forecasts",{method:"POST",cookie,body:{matchId,pick:"woodford",confidence:3}});assert.equal(afterClose.code,403);
+ const resolve=await admin("/api/admin/forecast",{action:"resolve",id:matchId,winner:"makers",sourceNote:"Published audited final judging result from independent panel"});
+ assert.equal(resolve.code,200);
+ const results=await request("/api/forecasts",{cookie});assert.equal(results.data.matches[0].state,"resolved");assert.equal(results.data.marketIq,4);
+ const custom=await request("/api/catalog/custom",{method:"POST",cookie,body:{brand:"New Craft House",name:"New Craft House Barrel Proof",style:"Bourbon"}});
+ assert.equal(custom.code,201);
+ const approve=await admin("/api/admin/catalog",{id:custom.data.id,status:"approved"});assert.equal(approve.code,200);
+ const catalog=await request("/api/catalog");assert.equal(catalog.data.bottles.length,100);
+ const report=await request("/api/report",{method:"POST",cookie,body:{kind:"bottle",subjectId:custom.data.id,reason:"Test report for review"}});assert.equal(report.code,201);
+ const queue=await admin("/api/admin/queue");assert.ok(queue.data.reports.length>=1);
+ const resolveReport=await admin("/api/admin/reports",{id:queue.data.reports[0].id,status:"resolved"});assert.equal(resolveReport.code,200);
+ const visible=await admin("/api/admin/queue");assert.ok(visible.data.audit.some(x=>x.action==="report_resolved"));
 });
 }finally{app.kill();rmSync(tmp,{recursive:true,force:true})}
