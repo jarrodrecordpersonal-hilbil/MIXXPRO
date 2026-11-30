@@ -216,13 +216,51 @@ const server=http.createServer(async(req,res)=>{
  if(url.pathname.startsWith("/api/admin/")){
  if(!admin(req))return error(res,403,"Admin access required");
  if(req.method==="GET"&&url.pathname==="/api/admin/queue"){
- return json(res,200,{pendingBottles:db.prepare("SELECT id,name,brand,style,created_at FROM catalog WHERE status='pending'").all(),reports:db.prepare("SELECT * FROM moderation ORDER BY created_at DESC LIMIT 100").all()})
+ return json(res,200,{pendingBottles:db.prepare("SELECT id,name,brand,style,created_at FROM catalog WHERE status='pending'").all(),reports:db.prepare("SELECT * FROM moderation ORDER BY created_at DESC LIMIT 100").all(),blends:db.prepare("SELECT id,name,status,created_at FROM blends ORDER BY created_at DESC LIMIT 50").all(),activeForecasts:db.prepare("SELECT id,title,state,closes_at,verified_winner,source_note,bottle_a,bottle_b FROM forecast_matches ORDER BY created_at DESC LIMIT 100").all(),audit:db.prepare("SELECT action,subject_id,created_at FROM admin_audit ORDER BY created_at DESC LIMIT 30").all()})
  }
  if(req.method==="POST"&&url.pathname==="/api/admin/catalog"){
  const b=await readBody(req),status=String(b.status||"");
  if(!["approved","rejected"].includes(status))return error(res,400,"Invalid status");
- db.prepare("UPDATE catalog SET status=? WHERE id=? AND status='pending'").run(status,String(b.id||""));return json(res,200,{ok:true})
+ const bottleId=String(b.id||""),result=db.prepare("UPDATE catalog SET status=? WHERE id=? AND status='pending'").run(status,bottleId);if(!result.changes)return error(res,404,"Pending bottle not found");
+ db.prepare("INSERT INTO admin_audit(id,action,subject_id,detail,created_at) VALUES(?,?,?,?,?)").run(id(),"catalog_"+status,bottleId,"custom catalog entry moderation",now());return json(res,200,{ok:true})
+ if(req.method==="POST"&&url.pathname==="/api/admin/blends"){
+ const o=await readBody(req),blendId=String(o.id||""),status=String(o.status||"");
+ if(!["open","hidden","closed"].includes(status))return error(res,400,"Invalid blend status");
+ const upd=db.prepare("UPDATE blends SET status=? WHERE id=?").run(status,blendId);if(!upd.changes)return error(res,404,"Blend not found");
+ db.prepare("INSERT INTO admin_audit(id,action,subject_id,detail,created_at) VALUES(?,?,?,?,?)").run(id(),"blend_"+status,blendId,String(o.note||"").slice(0,160),now());return json(res,200,{ok:true})
+ }
+ if(req.method==="POST"&&url.pathname==="/api/admin/reports"){
+ const o=await readBody(req),reportId=String(o.id||""),status=String(o.status||"");
+ if(!["open","resolved","dismissed"].includes(status))return error(res,400,"Invalid report status");
+ const upd=db.prepare("UPDATE moderation SET status=? WHERE id=?").run(status,reportId);if(!upd.changes)return error(res,404,"Report not found");
+ db.prepare("INSERT INTO admin_audit(id,action,subject_id,detail,created_at) VALUES(?,?,?,?,?)").run(id(),"report_"+status,reportId,"moderation decision",now());return json(res,200,{ok:true})
+ }
+ if(req.method==="POST"&&url.pathname==="/api/admin/forecast"){
+ const o=await readBody(req),action=String(o.action||"");
+ if(action==="create"){
+ const a=String(o.bottleA||""),b=String(o.bottleB||""),title=String(o.title||"").trim(),deadline=Date.parse(String(o.closesAt||"")),aa=stmt.eligible.get(a),bb=stmt.eligible.get(b);
+ if(!aa||!bb||aa.status!=="approved"||bb.status!=="approved"||a===b)return error(res,400,"Choose two distinct approved bottles");
+ if(title.length<5||title.length>95||!Number.isFinite(deadline)||deadline<Date.now()+60000||deadline>Date.now()+366*86400000)return error(res,400,"Title or deadline invalid");
+ const matchId=id();db.prepare("INSERT INTO forecast_matches(id,bottle_a,bottle_b,title,closes_at,created_at) VALUES(?,?,?,?,?,?)").run(matchId,a,b,title,deadline,now());
+ db.prepare("INSERT INTO admin_audit(id,action,subject_id,detail,created_at) VALUES(?,?,?,?,?)").run(id(),"forecast_created",matchId,title,now());return json(res,201,{id:matchId,created:true})
+ }
+ if(action==="resolve"){
+ const matchId=String(o.id||""),winner=String(o.winner||""),note=String(o.sourceNote||"").trim(),match=db.prepare("SELECT * FROM forecast_matches WHERE id=?").get(matchId);
+ if(!match||match.state!=="open"||Date.now()<match.closes_at)return error(res,403,"Matchup must be closed and unresolved");
+ if(![match.bottle_a,match.bottle_b].includes(winner)||note.length<12||note.length>500)return error(res,400,"Provide the verified winning bottle and evidence");
+ db.prepare("UPDATE forecast_matches SET state='resolved',verified_winner=?,source_note=? WHERE id=?").run(winner,note,matchId);
+ db.prepare("INSERT INTO admin_audit(id,action,subject_id,detail,created_at) VALUES(?,?,?,?,?)").run(id(),"forecast_resolved",matchId,note,now());return json(res,200,{verified:true})
+ }
+ if(action==="cancel"){
+ const matchId=String(o.id||""),upd=db.prepare("UPDATE forecast_matches SET state='cancelled' WHERE id=? AND state='open'").run(matchId);
+ if(!upd.changes)return error(res,404,"Open matchup not found");
+ db.prepare("INSERT INTO admin_audit(id,action,subject_id,detail,created_at) VALUES(?,?,?,?,?)").run(id(),"forecast_cancelled",matchId,String(o.note||"").slice(0,160),now());return json(res,200,{cancelled:true})
+ }
+ return error(res,400,"Invalid admin action")
+ }
  }}
+ if(req.method==="GET"&&url.pathname==="/admin"){res.writeHead(200,{"content-type":"text/html; charset=utf-8","cache-control":"no-cache",...headers});return fs.createReadStream(path.join(here,"admin.html")).pipe(res)}
+ if(req.method==="GET"&&url.pathname==="/admin.js"){res.writeHead(200,{"content-type":"text/javascript; charset=utf-8","cache-control":"no-cache",...headers});return fs.createReadStream(path.join(here,"admin.js")).pipe(res)}
  if(req.method==="GET"&&(url.pathname==="/"||url.pathname==="/index.html")){
  res.writeHead(200,{"content-type":"text/html; charset=utf-8","cache-control":"no-cache",...headers});return fs.createReadStream(path.join(here,"index.html")).pipe(res)
  }
