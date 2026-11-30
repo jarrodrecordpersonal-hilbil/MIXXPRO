@@ -223,6 +223,7 @@ const server=http.createServer(async(req,res)=>{
  if(!["approved","rejected"].includes(status))return error(res,400,"Invalid status");
  const bottleId=String(b.id||""),result=db.prepare("UPDATE catalog SET status=? WHERE id=? AND status='pending'").run(status,bottleId);if(!result.changes)return error(res,404,"Pending bottle not found");
  db.prepare("INSERT INTO admin_audit(id,action,subject_id,detail,created_at) VALUES(?,?,?,?,?)").run(id(),"catalog_"+status,bottleId,"custom catalog entry moderation",now());return json(res,200,{ok:true})
+ }
  if(req.method==="POST"&&url.pathname==="/api/admin/blends"){
  const o=await readBody(req),blendId=String(o.id||""),status=String(o.status||"");
  if(!["open","hidden","closed"].includes(status))return error(res,400,"Invalid blend status");
@@ -258,7 +259,7 @@ const server=http.createServer(async(req,res)=>{
  }
  return error(res,400,"Invalid admin action")
  }
- }}
+ }
  if(req.method==="GET"&&url.pathname==="/admin"){res.writeHead(200,{"content-type":"text/html; charset=utf-8","cache-control":"no-cache",...headers});return fs.createReadStream(path.join(here,"admin.html")).pipe(res)}
  if(req.method==="GET"&&url.pathname==="/admin.js"){res.writeHead(200,{"content-type":"text/javascript; charset=utf-8","cache-control":"no-cache",...headers});return fs.createReadStream(path.join(here,"admin.js")).pipe(res)}
  if(req.method==="GET"&&(url.pathname==="/"||url.pathname==="/index.html")){
