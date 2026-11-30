@@ -11,7 +11,9 @@ const item=(title,sub,details,actions)=>'<div class="entry"><h3>'+E(title)+'</h3
 const btn=(action,label,id,value,klass="")=>'<button type="button" class="'+E(klass)+'" data-action="'+E(action)+'" data-id="'+E(id)+'" data-value="'+E(value)+'">'+E(label)+'</button>';
 function paint(){
  if(!data)return;
- const p=data.pendingBottles||[],reports=data.reports||[],blends=data.blends||[],forecasts=data.activeForecasts||[];
+ const p=data.pendingBottles||[],reports=data.reports||[],blends=data.blends||[],forecasts=data.activeForecasts||[],invites=data.invites||[];
+ qs("invite-queue").innerHTML=invites.length?invites.map(x=>item(x.label,x.used+" / "+x.max_uses+" signups · Expires "+new Date(x.expires_at).toLocaleString(),x.revoked_at?"REVOKED":x.used>=x.max_uses?"FULL":Date.now()>x.expires_at?"EXPIRED":"ACTIVE",(!x.revoked_at&&x.used<x.max_uses&&Date.now()<x.expires_at?btn("invite-revoke","REVOKE",x.id,"revoke","alt"):""))).join(""):'<p class="muted">No limited-use invitations yet.</p>';
+
  qs("catalog-queue").innerHTML=p.length?p.map(x=>item(x.name,x.brand+" · "+x.style,x.id,btn("catalog","APPROVE",x.id,"approved")+btn("catalog","REJECT",x.id,"rejected","alt"))).join(""):'<p class="muted">No bottles awaiting approval.</p>';
  qs("report-queue").innerHTML=reports.filter(x=>x.status==="open").length?reports.filter(x=>x.status==="open").map(x=>item(x.kind+" · "+x.subject_id,x.reason,"Report "+x.id,btn("report","MARK RESOLVED",x.id,"resolved")+btn("report","DISMISS",x.id,"dismissed","alt"))).join(""):'<p class="muted">No unresolved reports.</p>';
  qs("blend-queue").innerHTML=blends.length?blends.map(x=>item(x.name,x.status+" · "+x.id,x.created_at,x.status==="open"?btn("blend","HIDE FROM JUDGES",x.id,"hidden","alt"):btn("blend","REOPEN",x.id,"open")+btn("blend","CLOSE",x.id,"closed","alt"))).join(""):'<p class="muted">No submitted blends.</p>';
@@ -33,6 +35,7 @@ async function act(fn){if(busy)return;busy=true;try{await fn();await reload()}ca
 qs("admin-login").addEventListener("submit",e=>{e.preventDefault();const v=qs("admin-key").value;key=v;act(async()=>{await reload();qs("admin-login").style.display="none";show("Administrator connected. Review all actions before applying.")})});
 qs("refresh").addEventListener("click",()=>act(async()=>{show("Queue refreshed.")}));
 document.body.addEventListener("click",e=>{const b=e.target.closest("[data-action]");if(!b)return;const action=b.dataset.action,id=b.dataset.id,value=b.dataset.value;
+ if(action==="invite-revoke"&&confirm("Revoke this invitation code?"))act(async()=>{await api("/api/admin/invites",{method:"POST",body:{action:"revoke",id}});show("Invitation revoked.")});
  if(action==="catalog")act(async()=>{await api("/api/admin/catalog",{method:"POST",body:{id,status:value}});show("Bottle "+value+".")});
  if(action==="report")act(async()=>{await api("/api/admin/reports",{method:"POST",body:{id,status:value}});show("Report "+value+".")});
  if(action==="blend")act(async()=>{await api("/api/admin/blends",{method:"POST",body:{id,status:value,note:"Moderation review"}});show("Blend marked "+value+".")});
@@ -43,3 +46,10 @@ qs("forecast-create").addEventListener("submit",e=>{e.preventDefault();const v=O
  await api("/api/admin/forecast",{method:"POST",body:{action:"create",title:v.title,bottleA:v.bottleA,bottleB:v.bottleB,closesAt:deadline.toISOString()}});e.target.reset();show("Free N/A matchup published.")
 })});
 document.body.addEventListener("submit",e=>{if(!e.target.matches(".forecast-resolve"))return;e.preventDefault();const x=Object.fromEntries(new FormData(e.target).entries()),id=e.target.dataset.id;act(async()=>{await api("/api/admin/forecast",{method:"POST",body:{action:"resolve",id,winner:x.winner,sourceNote:x.sourceNote}});show("Verified result recorded. Market IQ may now be scored.")})});
+
+qs("invite-create").addEventListener("submit",e=>{e.preventDefault();const fields=Object.fromEntries(new FormData(e.target).entries());act(async()=>{
+ const v=await api("/api/admin/invites",{method:"POST",body:{action:"create",label:fields.label,maxUses:Number(fields.maxUses),days:Number(fields.days)}});
+ qs("invite-result").classList.remove("hide");qs("invite-code").value=v.code;
+ e.target.reset();show("Private invitation created. Copy it now; it will not be retrievable later.")
+})});
+qs("copy-invite").addEventListener("click",async()=>{const v=qs("invite-code").value;try{await navigator.clipboard.writeText(v);show("Invitation copied. Share privately.")}catch{qs("invite-code").select();show("Select and copy this invitation code manually.")}});
