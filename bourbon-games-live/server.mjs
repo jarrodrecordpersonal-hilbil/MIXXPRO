@@ -134,6 +134,19 @@ const server=http.createServer(async(req,res)=>{
  }
  if(req.method==="POST"&&url.pathname==="/api/auth/logout"){const t=sessionToken(req);if(t)db.prepare("DELETE FROM sessions WHERE token_hash=?").run(hashToken(t));return json(res,200,{ok:true},{"set-cookie":"bg_session=; HttpOnly; SameSite=Lax; Path=/; Max-Age=0"})}
  if(req.method==="GET"&&url.pathname==="/api/me"){const u=requireUser(req,res);if(!u)return;return replyState(res,u)}
+ if(req.method==="GET"&&url.pathname==="/api/me/export"){
+ const u=requireUser(req,res);if(!u)return;
+ return json(res,200,{
+ format:"bourbon-games-pilot-v1",generatedAt:now(),warning:"Personal backup only. Not a verified result and not an importable competition record.",
+ profile:{id:u.id,email:u.email,handle:u.handle,judgeQualified:!!u.judge_certified},
+ bottles:stmt.bar.all(u.id),
+ customBottles:db.prepare("SELECT id,name,brand,style,status FROM catalog WHERE submitter_id=?").all(u.id),
+ blends:db.prepare("SELECT * FROM blends WHERE author_id=?").all(u.id),
+ myJudgments:db.prepare("SELECT * FROM judgments WHERE judge_id=?").all(u.id),
+ forecasts:db.prepare("SELECT * FROM forecasts WHERE user_id=?").all(u.id)
+ })
+ }
+
  if(req.method==="POST"&&url.pathname==="/api/bar"){
  const u=requireUser(req,res);if(!u)return;const b=await readBody(req),bottle=stmt.eligible.get(String(b.bottleId||""));
  if(!bottle||(bottle.status!=="approved"&&db.prepare("SELECT submitter_id FROM catalog WHERE id=?").get(bottle.id)?.submitter_id!==u.id))return error(res,404,"Bottle not found");
