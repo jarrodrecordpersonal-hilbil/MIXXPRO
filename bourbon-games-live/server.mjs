@@ -45,10 +45,15 @@ CREATE TABLE IF NOT EXISTS judgments (
 CREATE TABLE IF NOT EXISTS moderation (
  id TEXT PRIMARY KEY, reporter_id TEXT NOT NULL REFERENCES users(id),
  kind TEXT NOT NULL, subject_id TEXT NOT NULL, reason TEXT NOT NULL, created_at TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS admin_audit (id TEXT PRIMARY KEY,action TEXT NOT NULL,subject_id TEXT NOT NULL,detail TEXT NOT NULL,created_at TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS forecast_matches (id TEXT PRIMARY KEY,bottle_a TEXT NOT NULL REFERENCES catalog(id),bottle_b TEXT NOT NULL REFERENCES catalog(id),title TEXT NOT NULL,closes_at INTEGER NOT NULL,state TEXT NOT NULL DEFAULT 'open',verified_winner TEXT,source_note TEXT,created_at TEXT NOT NULL,CHECK(bottle_a<>bottle_b),CHECK(state IN ('open','resolved','cancelled')));
+CREATE TABLE IF NOT EXISTS forecasts (id TEXT PRIMARY KEY,match_id TEXT NOT NULL REFERENCES forecast_matches(id),user_id TEXT NOT NULL REFERENCES users(id),picked_bottle TEXT NOT NULL REFERENCES catalog(id),confidence INTEGER NOT NULL,created_at TEXT NOT NULL,UNIQUE(match_id,user_id),CHECK(confidence BETWEEN 1 AND 5));
+CREATE INDEX IF NOT EXISTS forecasts_user ON forecasts(user_id);
 CREATE INDEX IF NOT EXISTS sessions_expires ON sessions(expires_at);
 CREATE INDEX IF NOT EXISTS blends_by_author ON blends(author_id);
 CREATE INDEX IF NOT EXISTS judgments_by_judge ON judgments(judge_id);
 `);
+if(!db.prepare("PRAGMA table_info(moderation)").all().some(x=>x.name==="status"))db.exec("ALTER TABLE moderation ADD COLUMN status TEXT NOT NULL DEFAULT 'open'");
 const catalog=JSON.parse(fs.readFileSync(path.join(here,"catalog.json"),"utf8"));
 const seed=db.prepare("INSERT OR IGNORE INTO catalog(id,brand,name,style,created_at) VALUES(?,?,?,?,?)");
 for(const b of catalog)seed.run(b.id,b.brand||b.name,b.name,b.style||"Other",new Date().toISOString());
@@ -183,6 +188,24 @@ const server=http.createServer(async(req,res)=>{
  if(b.prepared!==true||!["nose","palate","finish","overall"].every(k=>Number.isInteger(b[k])&&b[k]>=1&&b[k]<=5))return error(res,400,"Confirm prepared blend and score every dimension 1-5");
  try{db.prepare("INSERT INTO judgments(id,blend_id,judge_id,nose,palate,finish,overall,prepared,created_at) VALUES(?,?,?,?,?,?,?,?,?)").run(id(),blend.id,u.id,b.nose,b.palate,b.finish,b.overall,1,now())}catch{return error(res,409,"This blend has already been judged")}
  return json(res,201,{saved:true,official:false,note:"Peer feedback recorded; not an official championship score"})
+ }
+ 
+ if(req.method==="GET"&&url.pathname==="/api/forecasts"){
+ const u=requireUser(req,res);if(!u)return;
+ const matches=db.prepare(`SELECT m.id,m.title,m.bottle_a,m.bottle_b,m.closes_at,m.state,m.verified_winner,m.source_note,ca.name a_name,cb.name b_name,f.picked_bottle,f.confidence FROM forecast_matches m JOIN catalog ca ON ca.id=m.bottle_a JOIN catalog cb ON cb.id=m.bottle_b LEFT JOIN forecasts f ON f.match_id=m.id AND f.user_id=? WHERE m.state<>'cancelled' ORDER BY m.closes_at DESC LIMIT 100`).all(u.id);
+ const points=matches.reduce((total,x)=>total+(x.state==="resolved"&&x.verified_winner===x.picked_bottle?x.confidence:0),0);
+ return json(res,200,{matches,marketIq:points,rules:"Free N/A forecasts. One locked choice per matchup. No stakes, money, cash-out, or prize conversion. Only manually verified results score."})
+ }
+ if(req.method==="POST"&&url.pathname==="/api/forecasts"){
+ const u=requireUser(req,res);if(!u)return;const b=await readBody(req),matchId=String(b.matchId||""),pick=String(b.pick||""),confidence=Number(b.confidence);
+ if(!Number.isInteger(confidence)||confidence<1||confidence>5)return error(res,400,"Confidence must be between 1 and 5");
+ db.exec("BEGIN IMMEDIATE");
+ try{
+ const m=db.prepare("SELECT * FROM forecast_matches WHERE id=?").get(matchId);
+ if(!m||m.state!=="open"||Date.now()>=m.closes_at||![m.bottle_a,m.bottle_b].includes(pick)){db.exec("ROLLBACK");return error(res,403,"Matchup closed or choice invalid")}
+ if(db.prepare("SELECT 1 FROM forecasts WHERE match_id=? AND user_id=?").get(matchId,u.id)){db.exec("ROLLBACK");return error(res,409,"Your choice was already locked")}
+ db.prepare("INSERT INTO forecasts(id,match_id,user_id,picked_bottle,confidence,created_at) VALUES(?,?,?,?,?,?)").run(id(),matchId,u.id,pick,confidence,now());db.exec("COMMIT");return json(res,201,{locked:true,redeemable:false,officialPrize:false})
+ }catch(e){db.exec("ROLLBACK");throw e}
  }
  if(req.method==="GET"&&url.pathname==="/api/community")return json(res,200,{stats:stmt.publicStats.get(),officialLeaders:[],note:"No verified season winners or prize standings"});
  if(req.method==="POST"&&url.pathname==="/api/report"){
