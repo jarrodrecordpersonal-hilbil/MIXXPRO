@@ -456,7 +456,7 @@ return '<div class="frame lobby"><div class="hero"><span class="eyebrow">✦ &nb
 '<button class="btn dark playbtn" data-a="mode" data-mode="judge"><span class="symbol">★</span><span><b>JUDGE A BLEND</b><small>'+(ready?ready+' from your bar':waiting.length?waiting.length+' submitted · check your bottles':'Waiting for a submitted blend')+'</small></span></button>'+
 '<button class="btn flat playbtn" data-a="bar"><span class="symbol">◇</span><span><b>MY BAR</b><small>'+state.owned.length+' bottles · for heads-up and judging</small></span></button></div>'+
 '<div class="underbar"><span>'+playerLabel()+' · TEST</span><button data-a="switch-player">SWITCH ↔</button><button data-a="academy-home">ACADEMY</button><button data-a="enter-na">N/A</button></div></div>'}
-function bottlePage(){
+function legacyBottlePage(){
 var page=Math.max(0,Math.min(4,state.barPage)),items=B.slice(page*4,page*4+4);
 return '<div class="frame">'+topLine('MY <em>BAR.</em>',playerLabel()+' · PERSONAL COLLECTION')+'<p class="sub">Only select bottles you have. Judging uses your own whiskey.</p><div class="bar-meta"><span><b class="gold">'+state.owned.length+'</b> BOTTLES</span><span><b class="gold">'+available("judge")+'</b> READY TO JUDGE</span></div>'+
 '<div class="selector">'+items.map(function(b){var yes=state.owned.includes(b.id);return '<button class="bottlechoice '+(yes?'chosen ':'')+(b.feature?'feature':'')+'" data-a="toggle" data-id="'+b.id+'" aria-pressed="'+yes+'"><span class="chosen-mark">'+(yes?'✓':'＋')+'</span><span class="bottle-art" aria-hidden="true"></span><span class="name">'+e(b.name)+'</span><span class="style">'+e(b.style)+'</span></button>'}).join("")+'</div>'+
