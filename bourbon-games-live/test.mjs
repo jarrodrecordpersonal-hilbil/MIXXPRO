@@ -94,4 +94,26 @@ await test("Admin-controlled N/A forecasts: lock, verify, score and moderate",as
  const resolveReport=await admin("/api/admin/reports",{id:queue.data.reports[0].id,status:"resolved"});assert.equal(resolveReport.code,200);
  const visible=await admin("/api/admin/queue");assert.ok(visible.data.audit.some(x=>x.action==="report_resolved"));
 });
+
+await test("Limited-use invites: atomic redemption, expiry and admin revocation",async()=>{
+ const key="test-admin-key-for-testing-only";
+ const admin=body=>request("/api/admin/invites",{method:"POST",adminKey:key,body});
+ const issued=await admin({action:"create",label:"Reviewer A",maxUses:1,days:1});
+ assert.equal(issued.code,201,JSON.stringify(issued.data));
+ assert.ok(issued.data.code.startsWith("BG-"));
+ const noAge=await request("/api/auth/register",{method:"POST",body:{invite:issued.data.code,email:"minor@example.com",handle:"NotAdult",password:"test-passphrase-123",ageConfirmed:false}});
+ assert.equal(noAge.code,400);
+ const valid=await request("/api/auth/register",{method:"POST",body:{invite:issued.data.code,email:"invite1@example.com",handle:"InviteOne",password:"test-passphrase-123",ageConfirmed:true}});
+ assert.equal(valid.code,200,JSON.stringify(valid.data));
+ const reUse=await request("/api/auth/register",{method:"POST",body:{invite:issued.data.code,email:"invite2@example.com",handle:"InviteTwo",password:"test-passphrase-123",ageConfirmed:true}});
+ assert.equal(reUse.code,403);
+ const issued2=await admin({action:"create",label:"Reviewer B",maxUses:2,days:1});
+ assert.equal(issued2.code,201);
+ const revoked=await admin({action:"revoke",id:issued2.data.id});assert.equal(revoked.code,200);
+ const rejected=await request("/api/auth/register",{method:"POST",body:{invite:issued2.data.code,email:"invite3@example.com",handle:"InviteThree",password:"test-passphrase-123",ageConfirmed:true}});
+ assert.equal(rejected.code,403);
+ const q=await request("/api/admin/queue",{adminKey:key});
+ assert.ok(q.data.invites.some(x=>x.id===issued.data.id&&x.used===1));
+ assert.ok(q.data.invites.some(x=>x.id===issued2.data.id&&x.revoked_at));
+});
 }finally{app.kill();rmSync(tmp,{recursive:true,force:true})}
