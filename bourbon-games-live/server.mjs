@@ -45,6 +45,11 @@ CREATE TABLE IF NOT EXISTS judgments (
 CREATE TABLE IF NOT EXISTS moderation (
  id TEXT PRIMARY KEY, reporter_id TEXT NOT NULL REFERENCES users(id),
  kind TEXT NOT NULL, subject_id TEXT NOT NULL, reason TEXT NOT NULL, created_at TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS pilot_invites (
+ id TEXT PRIMARY KEY,code_hash TEXT NOT NULL UNIQUE,label TEXT NOT NULL,
+ max_uses INTEGER NOT NULL,used INTEGER NOT NULL DEFAULT 0,
+ expires_at INTEGER NOT NULL,revoked_at INTEGER,created_at TEXT NOT NULL,
+ CHECK(max_uses BETWEEN 1 AND 20));
 CREATE TABLE IF NOT EXISTS admin_audit (id TEXT PRIMARY KEY,action TEXT NOT NULL,subject_id TEXT NOT NULL,detail TEXT NOT NULL,created_at TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS forecast_matches (id TEXT PRIMARY KEY,bottle_a TEXT NOT NULL REFERENCES catalog(id),bottle_b TEXT NOT NULL REFERENCES catalog(id),title TEXT NOT NULL,closes_at INTEGER NOT NULL,state TEXT NOT NULL DEFAULT 'open',verified_winner TEXT,source_note TEXT,created_at TEXT NOT NULL,CHECK(bottle_a<>bottle_b),CHECK(state IN ('open','resolved','cancelled')));
 CREATE TABLE IF NOT EXISTS forecasts (id TEXT PRIMARY KEY,match_id TEXT NOT NULL REFERENCES forecast_matches(id),user_id TEXT NOT NULL REFERENCES users(id),picked_bottle TEXT NOT NULL REFERENCES catalog(id),confidence INTEGER NOT NULL,created_at TEXT NOT NULL,UNIQUE(match_id,user_id),CHECK(confidence BETWEEN 1 AND 5));
@@ -116,13 +121,20 @@ const server=http.createServer(async(req,res)=>{
  if(req.method==="GET"&&url.pathname==="/api/catalog"){const u=currentUser(req);return json(res,200,{bottles:stmt.activeCatalog.all(),pending:u?stmt.myCatalog.all(u.id):[]})}
  if(req.method==="POST"&&url.pathname==="/api/auth/register"){
  const b=await readBody(req),email=String(b.email||"").trim().toLowerCase(),handle=String(b.handle||"").trim(),pw=String(b.password||"");
- if(b.invite!==invite)return error(res,403,"Invalid pilot invitation");
+ const supplied=String(b.invite||"").trim(),bootstrap=supplied===invite,inv=bootstrap?null:db.prepare("SELECT id,max_uses,used,expires_at,revoked_at FROM pilot_invites WHERE code_hash=?").get(hashToken(supplied));
+ if(!bootstrap&&(!inv||inv.revoked_at!==null||inv.used>=inv.max_uses||Date.now()>=inv.expires_at))return error(res,403,"Invitation invalid, expired or already used");
  if(b.ageConfirmed!==true)return error(res,400,"Adults 21+ only: age declaration required");
  if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)||email.length>160)return error(res,400,"Valid email required");
  if(!/^[a-zA-Z0-9_ -]{3,24}$/.test(handle))return error(res,400,"Handle must be 3-24 letters, numbers, spaces, _ or -");
  if(pw.length<12||pw.length>128)return error(res,400,"Password must contain 12-128 characters");
  const salt=randomBytes(16).toString("hex"),u={id:id(),email,handle};
- try{db.prepare("INSERT INTO users(id,email,handle,salt,pw_hash,declared_21,created_at) VALUES(?,?,?,?,?,?,?)").run(u.id,email,handle,salt,hashPw(pw,salt),1,now())}catch{return error(res,409,"Email or handle already registered")}
+ const hashed=hashPw(pw,salt);db.exec("BEGIN IMMEDIATE");
+ try{
+ if(!bootstrap){const valid=db.prepare("SELECT id FROM pilot_invites WHERE id=? AND revoked_at IS NULL AND expires_at>? AND used<max_uses").get(inv.id,Date.now());if(!valid){db.exec("ROLLBACK");return error(res,403,"Invitation no longer available")}}
+ db.prepare("INSERT INTO users(id,email,handle,salt,pw_hash,declared_21,created_at) VALUES(?,?,?,?,?,?,?)").run(u.id,email,handle,salt,hashed,1,now());
+ if(!bootstrap)db.prepare("UPDATE pilot_invites SET used=used+1 WHERE id=?").run(inv.id);
+ db.exec("COMMIT")
+ }catch(e){db.exec("ROLLBACK");if(String(e.message).includes("UNIQUE"))return error(res,409,"Email or handle already registered");throw e}
  return sendSession(res,{...u,judge_certified:0})
  }
  if(req.method==="POST"&&url.pathname==="/api/auth/login"){
@@ -229,7 +241,7 @@ const server=http.createServer(async(req,res)=>{
  if(url.pathname.startsWith("/api/admin/")){
  if(!admin(req))return error(res,403,"Admin access required");
  if(req.method==="GET"&&url.pathname==="/api/admin/queue"){
- return json(res,200,{pendingBottles:db.prepare("SELECT id,name,brand,style,created_at FROM catalog WHERE status='pending'").all(),reports:db.prepare("SELECT * FROM moderation ORDER BY created_at DESC LIMIT 100").all(),blends:db.prepare("SELECT id,name,status,created_at FROM blends ORDER BY created_at DESC LIMIT 50").all(),activeForecasts:db.prepare("SELECT id,title,state,closes_at,verified_winner,source_note,bottle_a,bottle_b FROM forecast_matches ORDER BY created_at DESC LIMIT 100").all(),audit:db.prepare("SELECT action,subject_id,created_at FROM admin_audit ORDER BY created_at DESC LIMIT 30").all()})
+ return json(res,200,{pendingBottles:db.prepare("SELECT id,name,brand,style,created_at FROM catalog WHERE status='pending'").all(),reports:db.prepare("SELECT * FROM moderation ORDER BY created_at DESC LIMIT 100").all(),blends:db.prepare("SELECT id,name,status,created_at FROM blends ORDER BY created_at DESC LIMIT 50").all(),activeForecasts:db.prepare("SELECT id,title,state,closes_at,verified_winner,source_note,bottle_a,bottle_b FROM forecast_matches ORDER BY created_at DESC LIMIT 100").all(),audit:db.prepare("SELECT action,subject_id,created_at FROM admin_audit ORDER BY created_at DESC LIMIT 30").all(),invites:db.prepare("SELECT id,label,max_uses,used,expires_at,revoked_at,created_at FROM pilot_invites ORDER BY created_at DESC LIMIT 100").all()})
  }
  if(req.method==="POST"&&url.pathname==="/api/admin/catalog"){
  const b=await readBody(req),status=String(b.status||"");
@@ -248,6 +260,25 @@ const server=http.createServer(async(req,res)=>{
  if(!["open","resolved","dismissed"].includes(status))return error(res,400,"Invalid report status");
  const upd=db.prepare("UPDATE moderation SET status=? WHERE id=?").run(status,reportId);if(!upd.changes)return error(res,404,"Report not found");
  db.prepare("INSERT INTO admin_audit(id,action,subject_id,detail,created_at) VALUES(?,?,?,?,?)").run(id(),"report_"+status,reportId,"moderation decision",now());return json(res,200,{ok:true})
+ }
+ if(req.method==="POST"&&url.pathname==="/api/admin/invites"){
+ const b=await readBody(req),action=String(b.action||"");
+ if(action==="create"){
+ const label=String(b.label||"").trim(),uses=Number(b.maxUses),days=Number(b.days);
+ if(label.length<3||label.length>60||!Number.isInteger(uses)||uses<1||uses>20||!Number.isInteger(days)||days<1||days>30)return error(res,400,"Label, 1-20 uses, and 1-30 days required");
+ const code="BG-"+randomBytes(12).toString("hex").toUpperCase(),inviteId=id();
+ db.prepare("INSERT INTO pilot_invites(id,code_hash,label,max_uses,used,expires_at,created_at) VALUES(?,?,?,?,?,?,?)").run(inviteId,hashToken(code),label,uses,0,Date.now()+days*86400000,now());
+ db.prepare("INSERT INTO admin_audit(id,action,subject_id,detail,created_at) VALUES(?,?,?,?,?)").run(id(),"invite_created",inviteId,label,now());
+ return json(res,201,{id:inviteId,code,uses,expiresInDays:days,note:"Shown only once. Share privately."})
+ }
+ if(action==="revoke"){
+ const inviteId=String(b.id||"");
+ const upd=db.prepare("UPDATE pilot_invites SET revoked_at=? WHERE id=? AND revoked_at IS NULL").run(Date.now(),inviteId);
+ if(!upd.changes)return error(res,404,"Active invitation not found");
+ db.prepare("INSERT INTO admin_audit(id,action,subject_id,detail,created_at) VALUES(?,?,?,?,?)").run(id(),"invite_revoked",inviteId,"admin revoked invitation",now());
+ return json(res,200,{revoked:true})
+ }
+ return error(res,400,"Invalid invitation action");
  }
  if(req.method==="POST"&&url.pathname==="/api/admin/forecast"){
  const o=await readBody(req),action=String(o.action||"");
