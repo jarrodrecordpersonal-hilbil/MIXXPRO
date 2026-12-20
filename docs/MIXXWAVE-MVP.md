@@ -10,7 +10,7 @@ MIXXWAVE is the venue screen and live-event surface in MIXX. Its first useful lo
 
 The pilot starts with one venue, one screen and two guest phones. Add screens after this loop is repeatable. A real TV and phone-camera scan remain field acceptance; automated browser playback does not substitute for those observations.
 
-The owner’s product direction is **50% commercial / 50% consumer** for each of MIXXWAVE, SWAY and MIXX Map. Assess both the business operator’s ability to run the experience and the consumer’s reason to watch, participate and return. This describes the two product audiences; it does not define a fixed advertising schedule or revenue split.
+The owner’s **“50/50” shorthand recognizes two different crowds** across MIXXWAVE, SWAY and MIXX Map: **the three-tier trade** (brands/suppliers, distributors and retailers/venues) and **people out in the wild** (the public watching content, discovering places, playing and participating). The same properties serve both audiences. Public experiences should be useful on their own, including when a person arrives without an active Trade program. Build for the needs of each audience; a feature may serve either or both. This is not an exact numerical balance, feature quota, advertising schedule, budget allocation or revenue split.
 
 ## Where each property belongs
 
@@ -42,6 +42,8 @@ Add the exact approved public MIXX Map venue or challenge URL, a headline and a 
 Map invitations use the existing short `/b/` redirect, which preserves the full Map fragment. On ordinary landscape video, an active Map invitation appears as a compact QR card while the film keeps its full frame. Portrait programming retains the side/bottom billboard layout. Ordinary non-Map billboards remain portrait-only.
 
 Open **Guest phone preview** beneath the TV layout to switch between the content QR page, the optional post-game card and an ended Map link. These layouts use the current draft fields, including unsaved headline and message changes. The preview is read-only and does not publish, open a destination, join a game or record activity. Use **Open link to check** to inspect the real Map destination; the phone layout is not a catalogue or device certification.
+
+Choose **Draft** or **Last published** inside the phone preview to compare the copy, screen/group target and schedule. The published preview reads the stored publication snapshot, so typing or saving a new draft does not alter it. Scheduled, ended and withdrawn publications are labeled distinctly; ended or withdrawn cards are historical layouts, not a claim that guests still receive them. An invitation with no publication has only the draft preview available. Both version and view controls stay local to the preview and leave the editing fields unchanged.
 
 A recognized Map invitation link remains useful after its publication ends. An expired current `/b/` code, or a Map code retired by withdrawal or replacement, opens a simple **Keep exploring** page with the venue's saved name and **Browse MIXX Map**. This page contains no old invitation headline, message or exact destination, needs no JavaScript or sign-in, and opens general Map browsing in the same tab. Active invitations keep their direct redirects. Future scheduled invitations, unknown codes, never-published drafts and inactive non-Map links keep their unavailable response.
 

@@ -20,6 +20,7 @@ from game_account_browser_checks import account_game_checks
 from billboard_browser_checks import billboard_checks
 from invitation_browser_checks import commerce_invitation_checks
 from public_discovery_browser_checks import public_discovery_checks
+from long_copy_browser_checks import long_copy_checks
 
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / 'artifacts'
@@ -355,6 +356,7 @@ with tempfile.TemporaryDirectory(prefix='mixxpro-native-') as temp:
                     account_game_checks(browser,owner,player,BASE,headers,database,OUT,passed,wait,errors,nav)
 
                     billboard_checks(browser,owner,page,player,player2,BASE,headers,database,OUT,passed,nav,wait,errors)
+                    long_copy_checks(browser,owner,BASE,headers,OUT,passed,nav,errors)
 
                     screen_checks(owner,page,player,BASE,headers,OUT,passed)
                     nav(page, 'home')
