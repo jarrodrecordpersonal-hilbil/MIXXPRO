@@ -10,7 +10,7 @@ MIXXWAVE is the venue screen and live-event surface in MIXX. Its first useful lo
 
 The pilot starts with one venue, one screen and two guest phones. Add screens after this loop is repeatable. A real TV and phone-camera scan remain field acceptance; automated browser playback does not substitute for those observations.
 
-The owner’s product direction is **50% commercial / 50% consumer** for each of MIXXWAVE, SWAY and MIXX Map. Assess both the business operator’s ability to run the experience and the consumer’s reason to watch, participate and return. This describes the two product audiences; it does not define a fixed advertising schedule or revenue split.
+The owner’s **“50/50” shorthand recognizes two different crowds** across MIXXWAVE, SWAY and MIXX Map: **the three-tier trade** (brands/suppliers, distributors and retailers/venues) and **people out in the wild** (the public watching content, discovering places, playing and participating). The same properties serve both audiences. Public experiences should be useful on their own, including when a person arrives without an active Trade program. Build for the needs of each audience; a feature may serve either or both. This is not an exact numerical balance, feature quota, advertising schedule, budget allocation or revenue split.
 
 ## Where each property belongs
 
