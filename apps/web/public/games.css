@@ -22,3 +22,5 @@ select{font:inherit;width:100%;background:#ffffff;color:var(--cream);border:1px 
 .game-continuation h2{font-size:22px}
 .game-continuation .secondary{display:inline-flex;align-items:center;gap:18px;text-decoration:none;min-height:48px;border-color:#a4c4b1;background:#fff}
 .game-continuation .fine{margin-top:12px;line-height:1.5}
+
+#play > .game-continuation{margin:0 0 20px}

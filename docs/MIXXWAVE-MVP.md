@@ -55,7 +55,7 @@ Use **Live events** for the existing shared local event flow. Public Map routes 
 
 ### Keep exploring after an event
 
-An event QR carries the public venue and screen context. During the guest’s waiting or results view, a **Keep exploring** invitation can link to the currently eligible published Map destination for that same screen. It disappears when the destination expires, is withdrawn, or is no longer eligible. Legacy event links without a screen context do not guess a destination from another room.
+An event QR carries the public venue and screen context. During the guest’s waiting or results view, a **Keep exploring** invitation appears directly beneath a joined player’s score, before the longer result lists, and can link to the currently eligible published Map destination for that same screen. It disappears when the destination expires, is withdrawn, or is no longer eligible. Legacy event links without a screen context do not guess a destination from another room.
 
 The continuation opens the exact public Map link. It does not transfer an event identity, automatically join a Map challenge, save a visit, or create a purchase record. Existing event picks, scores, guest sessions and optional account tools remain intact.
 

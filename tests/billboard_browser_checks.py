@@ -288,6 +288,35 @@ def billboard_checks(browser, owner, page, player, player2, base, headers, datab
         expect(guest.get_by_role('heading',name='Join the tasting')).to_be_visible()
         passed('The event QR carries the selected screen context; an anonymous guest can open the exact reviewed Map destination in a separate tab, while another screen and an unscoped venue link receive no continuation')
 
+        # Joined consumers see the continuation immediately beneath their score,
+        # before matchup cards, standings and device tools in results/final views.
+        guest.locator('#guest-name').fill('Map pilot guest')
+        guest.locator('#join-form button').click()
+        expect(guest.locator('#player-strip')).to_be_visible()
+        joined_id=guest_context.request.get(base+'/api/public/games/MAPQA'+guest_query).json()['participant']['id']
+        try:
+            for event_status,event_phase,expected_label in [('live','results','Results are in.'),('final','complete','Final results')]:
+                with sqlite3.connect(database) as db:
+                    db.execute('UPDATE tasting_events SET status=?,phase=?,state_revision=state_revision+1 WHERE id=?',(event_status,event_phase,event_id))
+                guest.reload()
+                expect(guest.locator('#status')).to_have_text(expected_label)
+                expect(guest.locator('#player-strip + .game-continuation')).to_be_visible()
+                expect(continuation).to_have_attribute('href',map_url)
+                guest.evaluate('window.scrollTo(0,0)')
+                placement=guest.evaluate('''()=>{
+                    const score=document.getElementById('player-strip'),panel=document.querySelector('.game-continuation'),link=panel.querySelector('[data-keep-exploring]'),matches=document.getElementById('matchups');
+                    return {nextToScore:score.nextElementSibling===panel,beforeMatchups:!!(panel.compareDocumentPosition(matches)&Node.DOCUMENT_POSITION_FOLLOWING),linkBottom:link.getBoundingClientRect().bottom,height:innerHeight};
+                }''')
+                assert placement['nextToScore'] and placement['beforeMatchups'] and placement['linkBottom']<=placement['height'],placement
+                assert guest_context.request.get(base+'/api/public/games/MAPQA'+guest_query).json()['participant']['id']==joined_id
+                guest.screenshot(path=str(out/f'event-keep-exploring-{event_phase}-mobile.png'),full_page=True)
+        finally:
+            with sqlite3.connect(database) as db:
+                db.execute("UPDATE tasting_events SET status='open',phase='lobby',state_revision=state_revision+1 WHERE id=?",(event_id,))
+            guest.reload()
+        expect(continuation).to_be_visible(timeout=12000)
+        passed('Joined guests keep their participant and see the exact Map continuation directly beneath their score, before long result lists and inside the initial phone viewport')
+
         with sqlite3.connect(database) as db:
             promotion_id,original_end=db.execute('SELECT id,ends_at FROM promotions WHERE id=(SELECT promotion_id FROM venue_billboards WHERE id=?)',(billboard_id,)).fetchone()
             short_end=int(time.time()*1000)+6000

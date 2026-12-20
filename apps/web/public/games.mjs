@@ -54,6 +54,8 @@ function render(data){
   $('player-name').textContent=data.participant?.display_name||'Guest';
   $('my-score').textContent=(data.standings.find(row=>row.participantId===data.participant?.id)?.totalPoints||0)+' pts';
   $('player-strip').classList.toggle('hidden',!joined);
+  const continuationAnchor=joined||final?$('player-strip'):$('play');
+  if(continuationAnchor.nextElementSibling!==continuationPanel)continuationAnchor.after(continuationPanel);
   renderAccount(data);
   renderTeams(data);
   const key=JSON.stringify([data.event,data.participant,data.predictions,data.standings]);
