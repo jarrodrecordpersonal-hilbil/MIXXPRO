@@ -213,7 +213,7 @@ document.addEventListener('submit',async e=>{
     if(kind==='approve')await api('/admin/contracts/approve',{id:b.id,signedReference:b.signedReference,expiresAt:new Date(b.expiresAt).getTime()});
     if(kind==='payout'){const r=await api('/admin/payout-record',{...b,amountCents:Number(b.amountCents)});toast(r.message);}
     $('#dialog').close();await loadData();await loadPage();render();if(!['targets','contract','archive','payout'].includes(kind))toast('Saved.');
-  }catch(err){if(error)error.textContent=err.message;else toast(err.message,true);}finally{S.busy=false;if(submit.isConnected)submit.disabled=false;}
+  }catch(err){if(error)error.textContent=err.message;else toast(err.message,true);}finally{S.busy=false;if(submit.isConnected)submit.disabled=false;else if(S.session&&S.page==='home'&&!$('#dialog').open)render();}
 });
 setInterval(async()=>{if(S.session&&S.venueId&&['home','tvs'].includes(S.page)&&!$('#dialog').open&&!S.busy&&!document.querySelector('[role="dialog"],.playback-controls-overlay')&&canRefreshConsole(document.activeElement)){try{await loadData();render();}catch(e){if(e.status===401){S.session=null;render();}}}},15000);
 const versionBrandLogo=()=>document.querySelectorAll('img[src="/mixxwave-logo.svg"]').forEach(image=>{image.src='/mixxwave-logo.svg?v=2';});
