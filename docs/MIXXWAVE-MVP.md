@@ -59,7 +59,7 @@ An event QR carries the public venue and screen context. During the guest’s wa
 
 The continuation opens the exact public Map link. It does not transfer an event identity, automatically join a Map challenge, save a visit, or create a purchase record. Existing event picks, scores, guest sessions and optional account tools remain intact.
 
-The phone card includes the invitation's published message as well as its headline. The complete message appears after the action so guests can open the destination immediately on compact phones. Draft edits do not change the public message; publishing a replacement does. Withdrawing or expiring the invitation removes its message together with the rest of the continuation.
+The phone card includes the invitation's published message as well as its headline. The complete message appears after the action so guests can open the destination immediately on compact phones. For joined guests viewing results, optional account controls follow the continuation and phone header spacing tightens so the score and next action stay together. Those controls return to their usual position when the continuation is no longer available. Draft edits do not change the public message; publishing a replacement does. Withdrawing or expiring the invitation removes its message together with the rest of the continuation.
 
 ### Record
 

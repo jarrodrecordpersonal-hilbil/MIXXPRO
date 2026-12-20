@@ -45,6 +45,9 @@ def billboard_checks(browser, owner, page, player, player2, base, headers, datab
         if not library.evaluate('(element)=>element.open'):
             library.locator('summary').click()
         page.locator(f'[data-bb-open="{billboard_id}"]').click()
+    def assert_account_restored():
+        expect(guest.locator('#feedback + #account-panel > summary')).to_be_visible()
+        assert guest.locator('#account-panel').evaluate('(panel)=>!!(panel.compareDocumentPosition(document.getElementById("play"))&Node.DOCUMENT_POSITION_FOLLOWING)')
     try:
         wait(player,'video.videoHeight>video.videoWidth&&video.currentTime>.1&&!video.paused',timeout=20000)
         wait(player2,'video.videoHeight>video.videoWidth&&video.currentTime>.1&&!video.paused',timeout=20000)
@@ -362,19 +365,27 @@ def billboard_checks(browser, owner, page, player, player2, base, headers, datab
                     guest.evaluate('window.scrollTo(0,0)')
                     placement=guest.evaluate('''()=>{
                         const score=document.getElementById('player-strip'),panel=document.querySelector('.game-continuation'),link=panel.querySelector('[data-keep-exploring]'),matches=document.getElementById('matchups');
-                        return {nextToScore:score.nextElementSibling===panel,beforeMatchups:!!(panel.compareDocumentPosition(matches)&Node.DOCUMENT_POSITION_FOLLOWING),linkBottom:link.getBoundingClientRect().bottom,height:innerHeight};
+                        const blocks={};
+                        for(const [name,selector] of Object.entries({hero:'.game-hero',connection:'.connection-bar',feedback:'#feedback',account:'#account-panel',score:'#player-strip',continuation:'.game-continuation'})){
+                            const element=document.querySelector(selector),r=element?.getBoundingClientRect();
+                            blocks[name]=r?{top:r.top,bottom:r.bottom,height:r.height,display:getComputedStyle(element).display}:null;
+                        }
+                        return {nextToScore:score.nextElementSibling===panel,beforeMatchups:!!(panel.compareDocumentPosition(matches)&Node.DOCUMENT_POSITION_FOLLOWING),linkBottom:link.getBoundingClientRect().bottom,height:innerHeight,width:innerWidth,blocks};
                     }''')
+                    guest.screenshot(path=str(out/f'event-keep-exploring-{event_phase}-{width}x{height}.png'),full_page=True)
                     assert placement['nextToScore'] and placement['beforeMatchups'] and placement['linkBottom']<=placement['height'],placement
+                    expect(guest.locator('.game-continuation + #account-panel > summary')).to_be_visible()
+                    assert guest.locator('#account-panel #account-form').count()==1
                     assert guest.evaluate('document.documentElement.scrollWidth<=innerWidth')
                     assert_tappable(continuation)
                     assert guest_context.request.get(base+'/api/public/games/MAPQA'+guest_query).json()['participant']['id']==joined_id
-                    guest.screenshot(path=str(out/f'event-keep-exploring-{event_phase}-{width}x{height}.png'),full_page=True)
         finally:
             with sqlite3.connect(database) as db:
                 db.execute("UPDATE tasting_events SET status='open',phase='lobby',state_revision=state_revision+1 WHERE id=?",(event_id,))
             guest.set_viewport_size({'width':390,'height':844})
             guest.reload()
         expect(continuation).to_be_visible(timeout=12000)
+        assert_account_restored()
         passed('Joined guests retain their participant and see the exact invitation with its full published message, a tappable CTA beneath their score, and no horizontal overflow at three phone sizes')
 
         with sqlite3.connect(database) as db:
@@ -389,6 +400,7 @@ def billboard_checks(browser, owner, page, player, player2, base, headers, datab
             guest.route('**/api/public/games/MAPQA*',hold_guest)
             expect(continuation).to_be_hidden(timeout=8000)
             expect(continuation_description).to_be_hidden()
+            assert_account_restored()
             expect(guest.locator('body')).to_have_attribute('data-connected','true')
             assert owner.request.get(base+'/b/'+map_code,max_redirects=0).status==404
         finally:
@@ -445,6 +457,7 @@ def billboard_checks(browser, owner, page, player, player2, base, headers, datab
         expect(page.locator('[data-bb-status]')).to_contain_text('Billboard withdrawn')
         expect(continuation).to_be_hidden(timeout=12000)
         expect(continuation_description).to_be_hidden()
+        assert_account_restored()
         assert guest_context.request.get(base+'/api/public/games/MAPQA'+guest_query).json()['continuation'] is None
         expect(discovery.locator('#discovery-link')).to_have_attribute('href','https://mixxmap.com/',timeout=16000)
         for selector in ['#discovery-headline','#discovery-description','#discovery-mode']:

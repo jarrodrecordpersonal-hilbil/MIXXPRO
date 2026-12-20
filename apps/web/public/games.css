@@ -25,3 +25,11 @@ select{font:inherit;width:100%;background:#ffffff;color:var(--cream);border:1px 
 .game-continuation [data-continuation-description]{margin:12px 0 0}
 
 #play > .game-continuation{margin:0 0 20px}
+
+/* Keep the joined guest's score and next action ahead of optional account tools. */
+@media(max-width:620px){
+ body.guest-next-stop .game-hero{padding:16px 0 12px}
+ body.guest-next-stop .game-hero h1{margin-bottom:12px}
+ body.guest-next-stop #feedback:empty{display:none}
+ body.guest-next-stop .player-strip{margin-bottom:12px}
+}
