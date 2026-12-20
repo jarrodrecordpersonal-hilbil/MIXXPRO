@@ -34,7 +34,7 @@ async function fixture(t){
  await new Promise(r=>app.server.listen(0,'127.0.0.1',r));t.after(()=>app.close());const base='http://127.0.0.1:'+app.server.address().port;
  async function request(path,body,headers={},method=body===undefined?'GET':'POST'){
   const r=await fetch(base+path,{method,headers:{'Content-Type':'application/json',...headers},body:body===undefined?undefined:JSON.stringify(body),redirect:'manual'});
-  return {status:r.status,body:(r.headers.get('content-type')||'').includes('json')?await r.json():await r.text(),cookie:r.headers.get('set-cookie')?.split(';')[0],location:r.headers.get('location'),type:r.headers.get('content-type')};
+  return {status:r.status,body:(r.headers.get('content-type')||'').includes('json')?await r.json():await r.text(),cookie:r.headers.get('set-cookie')?.split(';')[0],location:r.headers.get('location'),type:r.headers.get('content-type'),cache:r.headers.get('cache-control')};
  }
  async function signup(email){const r=await request('/api/auth/signup',{name:'Owner',venueName:email,email,password:'billboard-fixture-password',timezone:'America/Chicago',type:'other'});assert.equal(r.status,201);const s=(await request('/api/session',undefined,{Cookie:r.cookie})).body;return {user:s.user.id,venue:s.venues[0].id,headers:{Cookie:r.cookie,'X-CSRF-Token':s.csrf,'X-Venue-Id':s.venues[0].id}};}
  const a=await signup('a@example.test'),b=await signup('b@example.test');
@@ -44,6 +44,16 @@ async function fixture(t){
  const publish=async(row,owner=a)=>{const r=await request('/api/billboards/'+row.id+'/publish',{expectedRevision:row.revision,...(mapExperience(row.qrUrl)?{destinationReviewed:true,reviewedQrUrl:row.qrUrl}:{})},owner.headers);assert.equal(r.status,200,JSON.stringify(r.body));return r.body.billboard;};
  const state=async(id='bar')=>{const r=await request('/api/player/state',undefined,{Authorization:'Bearer billboard-'+id});assert.equal(r.status,200);return r.body;};
  return {app,request,a,b,body,create,publish,state,base};
+}
+
+function assertMapFallback(response,venue='a@example.test'){
+ assert.equal(response.status,200);
+ assert.match(response.type,/^text\/html/);assert.equal(response.cache,'no-store');assert.equal(response.cookie,undefined);assert.equal(response.location,null);
+ assert.match(response.body,/<h1 id="page-title">Keep exploring\.<\/h1>/);
+ assert.ok(response.body.includes('<p id="venue-name" class="public-venue">'+venue+'</p>'));
+ assert.match(response.body,/<a class="btn" id="discovery-link" href="https:\/\/mixxmap\.com\/" referrerpolicy="no-referrer">Browse MIXX Map<\/a>/);
+ assert.doesNotMatch(response.body,/<script\b|<form\b|target=|LOCAL CHALLENGE|EXPLORE THIS VENUE|#area=|discovery-headline|discovery-description/);
+ return response;
 }
 
 test('billboards save drafts separately, publish real scheduled state, rotate QR destinations and withdraw without earning money',async t=>{
@@ -83,7 +93,7 @@ test('player Map metadata and short QR redirects follow the published snapshot t
  assert.equal((await request('/b/'+oldCode)).location,mapVenueUrl);
  row=await publish(row);
  assert.deepEqual((await state()).billboard.experience,{type:'map-challenge',label:'Open challenge in MIXX MAP'});
- assert.equal((await request('/b/'+oldCode)).status,404);
+ assertMapFallback(await request('/b/'+oldCode));
  const newCode=app.db.get('SELECT qr_code FROM venue_billboards WHERE id=?',row.id).qr_code;
  assert.equal((await request('/b/'+newCode)).location,mapChallengeUrl,'the Map fragment remains intact on the short-link redirect');
  for(const table of ['scans','events','orders','ledger'])assert.equal(app.db.get('SELECT COUNT(*) n FROM '+table).n,0,'Map link reads do not fabricate '+table);
@@ -116,7 +126,7 @@ test('screen targets remain exact within a group and draft target changes do not
  row=await publish(row);
  assert.equal((await state()).billboard.title,'Group invitation');
  assert.equal((await state('patio')).billboard.title,'Patio draft');
- assert.equal((await request('/b/'+code)).status,404);
+ assertMapFallback(await request('/b/'+code));
  app.db.run("UPDATE tvs SET revoked=1 WHERE id='patio'");
  assert.equal((await request('/api/billboards/'+row.id+'/publish',{expectedRevision:row.revision,destinationReviewed:true,reviewedQrUrl:row.qrUrl},a.headers)).status,400);
 });
@@ -207,7 +217,7 @@ test('player eligibility honors time windows, group priority, Clean Screen, QR-o
  app.db.run("UPDATE saved_mixxes SET playback_mode='full' WHERE id=?",profile.body.id);
  const oldCode=app.db.get('SELECT qr_code FROM venue_billboards WHERE id=?',group.id).qr_code;
  app.db.run('UPDATE promotions SET ends_at=? WHERE id=(SELECT promotion_id FROM venue_billboards WHERE id=?)',Date.now()-1,group.id);
- assert.equal((await state()).billboard.title,'Whole venue');assert.equal((await state()).billboard.experience,null);assert.equal((await request('/b/'+oldCode)).status,404);
+ assert.equal((await state()).billboard.title,'Whole venue');assert.equal((await state()).billboard.experience,null);assertMapFallback(await request('/b/'+oldCode));
  app.db.run("UPDATE tvs SET group_name='Changed' WHERE id='bar'");assert.equal((await state()).billboard.title,'Whole venue');
  assert.equal((await request('/api/billboards/'+group.id+'/publish',{expectedRevision:group.revision},a.headers)).status,400,'removed TV group must be reviewed');
 });
@@ -249,4 +259,89 @@ test('game presentation suppresses a published billboard only on the selected TV
  assert.equal((await state('patio')).billboard.title,'A new discovery');
  assert.equal((await request('/api/games/'+game.body.id+'/stop-presenting',{groupName:'Bar'},a.headers)).status,200);
  assert.equal((await state()).game,null);assert.equal((await state()).billboard.title,'A new discovery');assert.equal((await state()).billboard.experience.type,'map-venue');
+});
+
+test('the same published Map code moves from a direct redirect to generic discovery at its exact expiry',async t=>{
+ const {app,request,a,create,publish}=await fixture(t);
+ const venue='Room & <Tonight> "Special"';
+ app.db.run('UPDATE venues SET name=? WHERE id=?',venue,a.venue);
+ const row=await publish(await create({title:'Only tonight headline',description:'Only tonight message.',qrUrl:mapVenueUrl}));
+ const code=app.db.get('SELECT qr_code FROM venue_billboards WHERE id=?',row.id).qr_code;
+ t.mock.timers.enable({apis:['Date'],now:Date.now()});
+ t.mock.timers.setTime(row.endsAt-1);
+ const active=await request('/b/'+code);assert.equal(active.status,302);assert.equal(active.location,mapVenueUrl);assert.equal(active.cache,'no-store');
+ t.mock.timers.setTime(row.endsAt);
+ for(let attempt=0;attempt<2;attempt++){
+  const fallback=assertMapFallback(await request('/b/'+code),'Room &amp; &lt;Tonight&gt; &quot;Special&quot;');
+  assert.ok(!fallback.body.includes(row.title));assert.ok(!fallback.body.includes(row.description));assert.ok(!fallback.body.includes(mapVenueUrl));
+ }
+ assert.equal(app.db.get('SELECT COUNT(*) n FROM billboard_map_fallbacks').n,0,'reading an expired current publication does not create history');
+ for(const table of ['scans','orders','ledger','events','qr_links'])assert.equal(app.db.get('SELECT COUNT(*) n FROM '+table).n,0,'Map fallback reads do not create '+table);
+});
+
+test('withdrawal and replacement remember only the published Map code and never retarget a retired invitation',async t=>{
+ const {app,request,a,b,body,create,publish}=await fixture(t);
+ let row=await publish(await create({title:'Original invitation',description:'Original published message.',qrUrl:mapVenueUrl}));
+ const original=app.db.get('SELECT qr_code FROM venue_billboards WHERE id=?',row.id).qr_code;
+ const edited=await request('/api/billboards/'+row.id,{...body,title:'Unpublished replacement',description:'Private draft message.',qrUrl:'https://example.test/next',expectedRevision:row.revision},a.headers);
+ assert.equal(edited.status,200);row=edited.body.billboard;
+ assert.equal(app.db.get('SELECT COUNT(*) n FROM billboard_map_fallbacks').n,0,'saving a draft does not retire its current publication');
+ assert.equal((await request('/b/'+original)).location,mapVenueUrl);
+ const withdrawn=await request('/api/billboards/'+row.id+'/withdraw',{expectedRevision:row.revision},a.headers);
+ assert.equal(withdrawn.status,200);row=withdrawn.body.billboard;
+ assert.equal(app.db.get('SELECT qr_code FROM venue_billboards WHERE id=?',row.id).qr_code,null);
+ const remembered=app.db.get('SELECT * FROM billboard_map_fallbacks WHERE code=?',original);
+ assert.equal(remembered.venue_id,a.venue);assert.ok(Number.isSafeInteger(remembered.created_at));
+ assert.deepEqual(Object.keys(remembered).sort(),['code','created_at','venue_id']);
+ const fallback=assertMapFallback(await request('/b/'+original));
+ for(const copy of ['Original invitation','Original published message.','Unpublished replacement','Private draft message.'])assert.ok(!fallback.body.includes(copy));
+ row=await publish(row);
+ const external=app.db.get('SELECT qr_code FROM venue_billboards WHERE id=?',row.id).qr_code;
+ assert.equal((await request('/b/'+external)).location,'https://example.test/next');assertMapFallback(await request('/b/'+original));
+ const other=await publish(await create({title:'Other room',qrUrl:mapChallengeUrl,target:{type:'venue'}},b),b);
+ const otherCode=app.db.get('SELECT qr_code FROM venue_billboards WHERE id=?',other.id).qr_code;
+ assert.equal((await request('/b/'+otherCode)).location,mapChallengeUrl);
+ assertMapFallback(await request('/b/'+original));
+ assert.equal((await request('/api/public/link/'+original)).status,404,'retired Map codes are not commerce QR context');
+ assert.equal((await request('/api/public/scans',{code:original,age21:true,consent:true})).status,404);
+ assert.equal(app.db.get('SELECT COUNT(*) n FROM billboard_map_fallbacks').n,1);
+ for(const table of ['scans','orders','ledger','events','qr_links'])assert.equal(app.db.get('SELECT COUNT(*) n FROM '+table).n,0,'retired Map links do not create '+table);
+});
+
+test('scheduled, unknown, draft-only and inactive non-Map codes retain their unavailable contract',async t=>{
+ const {app,request,a,body,create,publish}=await fixture(t);
+ const draft=await create({qrUrl:mapVenueUrl});assert.equal(app.db.get('SELECT qr_code FROM venue_billboards WHERE id=?',draft.id).qr_code,null);
+ for(const path of ['/b/unknown-fixture-code','/b/'+draft.id,'/b/bad%20code','/b/'])assert.equal((await request(path)).status,404,path);
+ const future=await publish(await create({qrUrl:mapVenueUrl,startsLocal:localTime(Date.now()+3600000,'America/Chicago'),endsLocal:localTime(Date.now()+7200000,'America/Chicago')}));
+ const futureCode=app.db.get('SELECT qr_code FROM venue_billboards WHERE id=?',future.id).qr_code;
+ assert.equal((await request('/b/'+futureCode)).status,404,'future publication does not expose its venue or copy early');
+ let external=await publish(await create());
+ const externalCode=app.db.get('SELECT qr_code FROM venue_billboards WHERE id=?',external.id).qr_code;
+ const edited=await request('/api/billboards/'+external.id,{...body,qrUrl:mapChallengeUrl,expectedRevision:external.revision},a.headers);
+ assert.equal(edited.status,200);external=edited.body.billboard;
+ assert.equal((await request('/api/billboards/'+external.id+'/withdraw',{expectedRevision:external.revision},a.headers)).status,200);
+ assert.equal((await request('/b/'+externalCode)).status,404,'a Map draft cannot turn a previously published external link into discovery');
+ const expired=await publish(await create());
+ const expiredCode=app.db.get('SELECT qr_code FROM venue_billboards WHERE id=?',expired.id).qr_code;
+ app.db.run('UPDATE promotions SET ends_at=? WHERE id=(SELECT promotion_id FROM venue_billboards WHERE id=?)',Date.now()-1,expired.id);
+ assert.equal((await request('/b/'+expiredCode)).status,404);
+ assert.equal(app.db.get('SELECT COUNT(*) n FROM billboard_map_fallbacks').n,0);
+});
+
+test('retiring a Map code rolls back with a failed withdrawal or replacement audit',async t=>{
+ const {app,request,a,create,publish}=await fixture(t);
+ const row=await publish(await create({qrUrl:mapVenueUrl}));
+ const before=app.db.get('SELECT qr_code,revision FROM venue_billboards WHERE id=?',row.id);
+ app.db.raw.exec("CREATE TRIGGER reject_map_retirement BEFORE INSERT ON audit WHEN NEW.action IN ('billboard.published','billboard.withdrawn') BEGIN SELECT RAISE(ABORT,'Map retirement rollback fixture'); END;");
+ for(const action of ['withdraw','publish']){
+  const result=await request('/api/billboards/'+row.id+'/'+action,{expectedRevision:row.revision,destinationReviewed:true,reviewedQrUrl:row.qrUrl},a.headers);
+  assert.equal(result.status,500);
+  assert.equal(app.db.get('SELECT COUNT(*) n FROM billboard_map_fallbacks').n,0);
+  assert.deepEqual(app.db.get('SELECT qr_code,revision FROM venue_billboards WHERE id=?',row.id),before);
+  assert.equal((await request('/b/'+before.qr_code)).location,mapVenueUrl);
+ }
+ app.db.raw.exec('DROP TRIGGER reject_map_retirement');
+ await publish(row);
+ assertMapFallback(await request('/b/'+before.qr_code));
+ assert.equal(app.db.get('SELECT COUNT(*) n FROM billboard_map_fallbacks').n,1);
 });

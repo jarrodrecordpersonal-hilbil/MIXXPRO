@@ -11,6 +11,8 @@ from public_discovery_browser_checks import assert_tappable
 
 
 def billboard_checks(browser, owner, page, player, player2, base, headers, database, out, passed, nav, wait, errors):
+    assert urlsplit(base).hostname in ('127.0.0.1', 'localhost', '::1')
+    assert owner.request.get(base+'/api/config').json()['demo'] is True
     venue = owner.request.get(base+'/api/venue', headers=headers).json()
     main = next(t for t in venue['tvs'] if t['name']=='Main Bar')
     other = next(t for t in venue['tvs'] if t['name']=='Patio')
@@ -38,6 +40,9 @@ def billboard_checks(browser, owner, page, player, player2, base, headers, datab
     guest=None
     discovery_context=None
     discovery=None
+    fallback_context=None
+    fallback=None
+    fallback_writes=[]
     guest_held=[]
     hold_guest=lambda route:guest_held.append(route)
     def open_saved_billboard(billboard_id):
@@ -48,6 +53,45 @@ def billboard_checks(browser, owner, page, player, player2, base, headers, datab
     def assert_account_restored():
         expect(guest.locator('#feedback + #account-panel > summary')).to_be_visible()
         assert guest.locator('#account-panel').evaluate('(panel)=>!!(panel.compareDocumentPosition(document.getElementById("play"))&Node.DOCUMENT_POSITION_FOLLOWING)')
+    def assert_map_fallback(code, reason, viewports=((390,844),)):
+        nonlocal fallback_context, fallback
+        if fallback_context is None:
+            # An ended invitation must remain useful without JavaScript, an
+            # account, or the live Map service. Only Map navigation is fulfilled.
+            fallback_context=browser.new_context(viewport={'width':390,'height':844},is_mobile=True,has_touch=True,java_script_enabled=False)
+            fallback_context.on('request',lambda request:fallback_writes.append(request) if request.method not in ('GET','HEAD','OPTIONS') else None)
+            fallback_context.route('https://mixxmap.com/**',lambda route:route.fulfill(status=200,content_type='text/html',body='<!doctype html><title>Local Map navigation fixture</title><h1>Map destination reached</h1>'))
+            fallback=fallback_context.new_page()
+        with sqlite3.connect(database) as db:
+            before={table:db.execute('SELECT COUNT(*) FROM '+table).fetchone()[0] for table in ('scans','orders','ledger')}
+        for width,height in viewports:
+            fallback.set_viewport_size({'width':width,'height':height})
+            response=fallback.goto(base+'/b/'+quote(code,safe=''))
+            assert response.status==200,response.text()
+            assert response.headers['content-type'].startswith('text/html')
+            assert response.headers['cache-control']=='no-store'
+            assert 'set-cookie' not in response.headers
+            expect(fallback.get_by_role('heading',name='Keep exploring.',exact=True)).to_be_visible()
+            expect(fallback.locator('#venue-name')).to_have_text(venue['venue']['name'])
+            link=fallback.get_by_role('link',name='Browse MIXX Map',exact=True)
+            expect(link).to_have_attribute('href','https://mixxmap.com/')
+            assert link.get_attribute('target') in (None,'','_self')
+            assert fallback.locator('script,form').count()==0
+            assert fallback.locator('a[href*="#area="]').count()==0
+            body=fallback.locator('body').inner_text()
+            assert map_headline not in body and map_description not in body,body
+            assert 'LOCAL CHALLENGE' not in body and 'EXPLORE THIS VENUE' not in body,body
+            assert fallback.evaluate('document.documentElement.scrollWidth<=innerWidth')
+            fallback.screenshot(path=str(out/f'billboard-map-fallback-{reason}-{width}x{height}.png'),full_page=True)
+            assert_tappable(link)
+            link.tap()
+            expect(fallback).to_have_url('https://mixxmap.com/')
+            expect(fallback.get_by_role('heading',name='Map destination reached')).to_be_visible()
+            assert len(fallback_context.pages)==1
+        assert not fallback_writes
+        with sqlite3.connect(database) as db:
+            after={table:db.execute('SELECT COUNT(*) FROM '+table).fetchone()[0] for table in before}
+        assert before==after,(before,after)
     try:
         wait(player,'video.videoHeight>video.videoWidth&&video.currentTime>.1&&!video.paused',timeout=20000)
         wait(player2,'video.videoHeight>video.videoWidth&&video.currentTime>.1&&!video.paused',timeout=20000)
@@ -274,7 +318,7 @@ def billboard_checks(browser, owner, page, player, player2, base, headers, datab
         expect(player.locator('#billboard-mode')).to_have_text('MIXX MAP · CHALLENGE',timeout=12000)
         expect(player.locator('#billboard-qr-label')).to_have_text('Open local challenge')
         expect(player2.locator('#billboard')).to_be_hidden()
-        assert owner.request.get(base+'/b/'+map_code,max_redirects=0).status==404
+        assert_map_fallback(map_code,'replaced')
         with sqlite3.connect(database) as db:
             map_code=db.execute('SELECT qr_code FROM venue_billboards WHERE venue_id=?',(main['venue_id'],)).fetchone()[0]
         redirect=owner.request.get(base+'/b/'+map_code,max_redirects=0)
@@ -285,6 +329,7 @@ def billboard_checks(browser, owner, page, player, player2, base, headers, datab
         player.screenshot(path=str(out/'mixx-map-challenge-1280x720.png'),full_page=True)
         page.screenshot(path=str(out/'reviewed-screen-invitation-desktop.png'),full_page=True)
         passed('Changing the Map address invalidates review, requires a new reviewed publication and automatically labels the challenge invitation')
+        passed('A replaced Map QR opens a script-free generic discovery page with its saved venue name and no stale destination or commerce writes')
 
         # The normal player controls retain priority over the guest invitation.
         response=owner.request.post(base+'/api/commands',headers=headers,data={'kind':'pause','ids':[main['id']]})
@@ -402,7 +447,7 @@ def billboard_checks(browser, owner, page, player, player2, base, headers, datab
             expect(continuation_description).to_be_hidden()
             assert_account_restored()
             expect(guest.locator('body')).to_have_attribute('data-connected','true')
-            assert owner.request.get(base+'/b/'+map_code,max_redirects=0).status==404
+            assert_map_fallback(map_code,'expired',((320,568),(390,844),(430,932)))
         finally:
             with sqlite3.connect(database) as db:
                 db.execute('UPDATE promotions SET ends_at=? WHERE id=?',(original_end,promotion_id))
@@ -413,6 +458,7 @@ def billboard_checks(browser, owner, page, player, player2, base, headers, datab
             guest_held.clear()
         expect(continuation).to_be_visible(timeout=12000)
         passed('The guest Map link disappears at the real publication expiry while the guest remains connected, and reappears only after a fresh eligible publication window')
+        passed('Reopening the same Map QR after actual publication expiry offers a tappable generic Map link at three phone sizes without JavaScript, stale copy, extra tabs or commerce writes')
         response=owner.request.post(base+'/api/games/'+event_id+'/stop-presenting',headers=headers,data={'groupName':'Bar TVs'})
         assert response.status==200,response.text()
         expect(player.locator('#game-stage')).to_be_hidden(timeout=12000)
@@ -471,8 +517,12 @@ def billboard_checks(browser, owner, page, player, player2, base, headers, datab
         expect(player.locator('#game-stage')).to_be_hidden(timeout=12000)
         expect(player.locator('#billboard')).to_be_hidden(timeout=12000)
         expect(player.locator('#qr-box')).to_be_visible()
-        assert owner.request.get(base+'/b/'+map_code,max_redirects=0).status==404
+        assert_map_fallback(map_code,'withdrawn')
+        missing=owner.request.get(base+'/b/'+map_code+'-missing',max_redirects=0)
+        assert missing.status==404,missing.text()
+        assert 'Browse MIXX Map' not in missing.text()
         passed('Map invitations expire during a stalled connection, disappear offline and withdraw from both TV and guest continuation; cached video continues and ordinary commerce QR returns')
+        passed('A withdrawn Map QR still offers generic discovery, while an unknown short code remains unavailable and cannot inherit a venue destination')
     finally:
         if guest:
             guest.unroute('**/api/public/games/MAPQA*',hold_guest)
@@ -481,6 +531,7 @@ def billboard_checks(browser, owner, page, player, player2, base, headers, datab
             except Exception:pass
         if guest_context:guest_context.close()
         if discovery_context:discovery_context.close()
+        if fallback_context:fallback_context.close()
         player.context.set_offline(False)
         player.unroute('**/api/player/state',hold)
         page.remove_listener('dialog',accept)

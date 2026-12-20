@@ -217,11 +217,11 @@ def public_discovery_checks(browser, owner, base, headers, database,
         passed('Missing and expired public QR links show an error without a venue discovery or shop CTA')
 
         # Rendered-contract fixtures below: no remote catalogue or merchant.
-        def fixture_reply(route, discovery, shop_ready=False):
+        def fixture_reply(route, discovery, shop_ready=False, server_time=None):
             payload = {
                 **data,
                 'venueName': 'Rendered contract fixture',
-                'serverTime': int(time.time() * 1000),
+                'serverTime': int(time.time() * 1000) if server_time is None else server_time,
                 'shopReady': shop_ready,
                 'discovery': discovery,
             }
@@ -232,19 +232,27 @@ def public_discovery_checks(browser, owner, base, headers, database,
             )
 
         lease_code = 'pd-lease-render-fixture'
+        lease_time = int(time.time() * 1000)
         leased = {
             'type': 'map-venue',
             'url': 'https://mixxmap.com/#area=fixture-area&place=fixture-venue',
             'headline': 'Rendered fixture: exact venue invitation',
             'description': 'Rendered fixture: a sample pairing and local challenge. <em>Practice only.</em>',
             'label': 'Explore this venue on MIXX Map',
-            'expiresAt': int(time.time() * 1000) + 5000,
+            'expiresAt': lease_time + 5000,
         }
         guest.route(
             base + '/api/public/link/' + lease_code,
-            lambda route: fixture_reply(route, leased),
+            lambda route: fixture_reply(route, leased, server_time=lease_time),
         )
-        page.set_viewport_size({'width': 390, 'height': 844})
+        # Keep this clock isolated from the earlier real HTTP/retry checks.
+        # Install before loading the application so no live timers are replaced.
+        page.close()
+        page = guest.new_page()
+        page.on('pageerror', lambda error: errors.append('Public discovery: ' + str(error)))
+        page.set_viewport_size({'width': 320, 'height': 568})
+        page.clock.install(time=lease_time / 1000 - 1)
+        page.clock.pause_at(lease_time / 1000)
         page.goto(base + '/r/' + lease_code)
         expect(page.locator('#discovery-link')).to_have_attribute('href', leased['url'])
         expect(page.locator('#discovery-headline')).to_have_text(leased['headline'])
@@ -252,13 +260,39 @@ def public_discovery_checks(browser, owner, base, headers, database,
         expect(page.locator('#discovery-mode')).to_have_text('EXPLORE THIS VENUE')
         assert page.locator('#discovery-description em').count() == 0
         expect(page.locator('#consent')).to_be_hidden()
+        page.locator('#discovery-link').focus()
+        before_expiry = page.evaluate("""() => {
+            window.leaseAnchor = document.querySelector('#discovery-link');
+            const maxScroll = Math.max(0, document.documentElement.scrollHeight - innerHeight);
+            window.scrollTo(0, Math.min(48, maxScroll));
+            return {scrollY, maxScroll, timeOrigin:performance.timeOrigin};
+        }""")
+        assert before_expiry['scrollY'] > 0, before_expiry
+        expect(page.locator('#discovery-link')).to_be_focused()
         page.screenshot(path=str(out / 'public-discovery-lease-render-fixture.png'), full_page=True)
+        page.clock.run_for(5001)
         expect(page.locator('#discovery-link')).to_have_attribute(
             'href', BROWSE['url'], timeout=9000,
         )
         assert_browse()
+        after_expiry = page.evaluate("""() => ({
+            sameAnchor:window.leaseAnchor === document.querySelector('#discovery-link'),
+            focused:document.activeElement === window.leaseAnchor,
+            scrollY,
+            maxScroll:Math.max(0, document.documentElement.scrollHeight - innerHeight),
+            timeOrigin:performance.timeOrigin
+        })""")
+        assert after_expiry['sameAnchor'] and after_expiry['focused'], after_expiry
+        assert after_expiry['timeOrigin'] == before_expiry['timeOrigin'], after_expiry
+        expected_scroll = min(before_expiry['scrollY'], after_expiry['maxScroll'])
+        assert abs(after_expiry['scrollY'] - expected_scroll) <= 1, {
+            'before': before_expiry, 'after': after_expiry, 'expectedScroll': expected_scroll,
+        }
+        assert_tappable(page.locator('#discovery-link'))
         assert not scan_requests and scan_count() == before
-        passed('Rendered contract fixture: expiry clears the exact invitation headline, description and mode back to generic browsing without a scan write')
+        page.clock.resume()
+        follow_browse()
+        passed('Rendered contract fixture: clock-advanced expiry clears stale invitation details, retains the same focused anchor and usable scroll position, and opens generic Map in the same tab without a scan write')
 
         shop_code = 'pd-shop-render-fixture'
         guest.route(
