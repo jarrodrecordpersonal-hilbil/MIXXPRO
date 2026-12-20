@@ -124,16 +124,17 @@ def public_discovery_checks(browser, owner, base, headers, database,
         assert 'set-cookie' not in response.headers
         assert scan_count() == before
 
-        # Hold only the initial real lookup to inspect the unloaded page.
-        held = []
-        hold_lookup = lambda route: held.append(route)
-        page.route(api_url, hold_lookup)
-        page.goto(public_url, wait_until='domcontentloaded')
+        # A controlled failed lookup keeps CTAs closed; restoring the real
+        # endpoint recovers without manually holding or reusing Route objects.
+        fail_lookup = lambda route: route.abort('failed')
+        page.route(api_url, fail_lookup)
+        page.goto(public_url)
+        expect(page.locator('#error')).not_to_have_text('')
         expect(page.locator('#discovery-section')).to_be_hidden()
         expect(page.locator('#consent')).to_be_hidden()
-        page.unroute(api_url, hold_lookup)
-        for route in held:
-            route.continue_()
+        assert not scan_requests and scan_count() == before
+        page.unroute(api_url, fail_lookup)
+        page.reload()
         expect(page.locator('#discovery-link')).to_be_visible()
 
         for width, height in [(320, 568), (390, 844), (430, 932)]:
