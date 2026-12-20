@@ -175,7 +175,7 @@ with tempfile.TemporaryDirectory(prefix='mixxpro-native-') as temp:
                     fresh_screen=next(tv for tv in refreshed.value.json()['tvs'] if tv['id']==main_screen['id'])
                     expect(page.locator(f'[data-action="screen-select"][data-id="{main_screen["id"]}"]')).to_have_attribute('aria-pressed','true')
                     expect(page.locator('.console-monitor .playback-state')).to_contain_text('Playing',timeout=20000)
-                    expect(page.locator('.console-monitor h3')).to_have_text(fresh_screen['current_title'])
+                    expect(page.locator('.console-monitor > h3')).to_have_text(fresh_screen['current_title'])
                     page.screenshot(path=str(OUT/'pilot-playing-home-desktop.png'),full_page=True)
                     nav(page,'tvs')
                     passed('Save & pair returns to Screens with the selected player and actual heartbeat-reported playback')
