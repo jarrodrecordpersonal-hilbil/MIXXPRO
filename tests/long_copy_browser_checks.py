@@ -30,6 +30,12 @@ def assert_no_overflow(page, label, width):
     assert bounds['document'] <= bounds['viewport'], (label, bounds)
 
 
+def scroll_to_action(action):
+    # Minimal scrolling can leave a fractional pixel beyond the viewport edge.
+    # Center the action, then keep the shared containment/hit test strict.
+    action.evaluate("el => el.scrollIntoView({block:'center', inline:'nearest', behavior:'instant'})")
+
+
 def long_copy_checks(browser, owner, base, headers, out, passed, nav, errors):
     assert urlsplit(base).hostname in ('127.0.0.1', 'localhost', '::1')
     assert owner.request.get(base + '/api/config').json()['demo'] is True
@@ -130,7 +136,7 @@ def long_copy_checks(browser, owner, base, headers, out, passed, nav, errors):
                 screen.click()
                 assert_no_overflow(page, f'screen picker {kind}', width)
                 play = page.locator('[data-action="screen-play"]')
-                play.scroll_into_view_if_needed()
+                scroll_to_action(play)
                 assert_tappable(play)
                 nav(page, 'commerce')
                 expect(page.locator('.bb-toolbar > p')).to_have_text(name)
@@ -152,13 +158,13 @@ def long_copy_checks(browser, owner, base, headers, out, passed, nav, errors):
                         assert_no_overflow(page, f'preview {kind}/{source}/{mode}', width)
                         assert card.evaluate('(el) => el.scrollWidth <= el.clientWidth')
                         cta = card.locator('.bb-phone-cta')
-                        cta.scroll_into_view_if_needed()
+                        scroll_to_action(cta)
                         assert_tappable(cta)
                         assert card.locator('a,button,input').count() == 0
                         expect(page.locator('[name="title"]')).to_have_value(draft_title)
                         expect(page.locator('[name="qrUrl"]')).to_have_value(draft_url)
                 save = page.locator('[data-bb-save]')
-                save.scroll_into_view_if_needed()
+                scroll_to_action(save)
                 assert_tappable(save)
                 assert not writes and not remote_requests
 
@@ -173,7 +179,7 @@ def long_copy_checks(browser, owner, base, headers, out, passed, nav, errors):
                         expect(public.locator('#discovery-headline')).to_have_text(published_title)
                         expect(public.locator('#discovery-description')).to_have_text(published_message)
                     assert_no_overflow(public, f'public QR {kind}/{ended}', width)
-                    link.scroll_into_view_if_needed()
+                    scroll_to_action(link)
                     assert_tappable(link)
                 public.goto(base + '/games/LAYOUT?v=layout-venue&t=' + screen_id)
                 expect(public.locator('#venue-context')).to_have_text('Joining through ' + name)
@@ -182,7 +188,7 @@ def long_copy_checks(browser, owner, base, headers, out, passed, nav, errors):
                 assert_no_overflow(public, f'game continuation {kind}', width)
                 link = public.locator('[data-keep-exploring]')
                 expect(link).to_have_attribute('href', published_url)
-                link.scroll_into_view_if_needed()
+                scroll_to_action(link)
                 assert_tappable(link)
                 if kind == 'token' and width == 320:
                     public.screenshot(path=str(Path(out) / 'long-copy-game-320x568.png'), full_page=True)
