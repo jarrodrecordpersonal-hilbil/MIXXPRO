@@ -6,7 +6,7 @@ const read=path=>readFileSync(new URL('../'+path,import.meta.url),'utf8');
 
 test('main page presents MIXXWAVE immediately and loads presentation polish',()=>{
   const html=read('apps/web/public/index.html');
-  assert.match(html,/<title>MIXXWAVE · Your room\. Your MIXX\.<\/title>/);
+  assert.match(html,/<title>MIXXWAVE · Screen control<\/title>/);
   assert.match(html,/Opening MIXXWAVE/);
   assert.match(html,/src="\/polish\.mjs"/);
 });

@@ -23,7 +23,7 @@
     <path
        d="m 30,62 c 18,-18 34,-18 49,0 15,18 31,18 47,0 M 30,84 c 18,-18 34,-18 49,0 15,18 31,18 47,0 m -96,22 c 18,-18 34,-18 49,0 15,18 31,18 47,0"
        fill="none"
-       stroke="#57d8ff"
+       stroke="#166c4c"
        stroke-width="9"
        stroke-linecap="round"
        id="path5" />
@@ -64,13 +64,13 @@
   </g>
   <path
      d="M432 132H788"
-     stroke="#57d8ff"
+     stroke="#166c4c"
      stroke-width="4"
      id="path13" />
   <circle
      cx="788"
      cy="132"
      r="7"
-     fill="#57d8ff"
+     fill="#166c4c"
      id="circle15" />
 </svg>

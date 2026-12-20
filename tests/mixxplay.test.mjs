@@ -10,7 +10,8 @@ test('MIXXPLAY entrance and Whiskey Draft demo share the existing live-game engi
   const page=await fetch(base+'/play');
   assert.equal(page.status,200);
   const html=await page.text();
-  assert.match(html,/The room<br>is the game/);
+  assert.match(html,/Join the live game/);
+  assert.match(html,/form id="code-form"/);
   assert.match(html,/Whiskey Draft/);
 
   const request=async(path,body,headers={})=>{

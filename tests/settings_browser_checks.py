@@ -107,7 +107,7 @@ def settings_checks(page, context, base, database, out, passed):
         assert db.execute('SELECT id,theme,tv_ids,created_at FROM schedules').fetchone() == original
         assert db.execute('SELECT COUNT(*) FROM schedules').fetchone()[0] == 1
     page.reload()
-    expect(page.get_by_role('heading',name='Home.',exact=True)).to_be_visible()
+    expect(page.get_by_role('heading',name='Screens',exact=True)).to_be_visible()
     nav('schedule')
     expect(page.locator('.schedule-card')).to_contain_text('Friday late')
     expect(page.locator('.schedule-card')).to_contain_text('ends next day')
@@ -131,7 +131,7 @@ def settings_checks(page, context, base, database, out, passed):
     with sqlite3.connect(database) as db:
         db.execute("UPDATE members SET role='viewer' WHERE user_id=?", (session['user']['id'],))
     page.reload()
-    expect(page.get_by_role('heading', name='Home.', exact=True)).to_be_visible()
+    expect(page.get_by_role('heading', name='Screens', exact=True)).to_be_visible()
     expect(page.locator('nav [data-page="games"]')).to_have_count(0)
     expect(page.locator('[data-page="themes"]')).to_have_count(0)
     nav('schedule')

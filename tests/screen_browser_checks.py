@@ -1,7 +1,91 @@
 """Native UI acceptance against the existing isolated native-browser fixture."""
 from pathlib import Path
+import colorsys
+import re
 import time
 from playwright.sync_api import expect
+
+
+def console_checks(owner, page, player, other_player, base, headers, output, passed, nav, wait):
+    """Exercise the new everyday console against two genuinely playing test TVs."""
+    original_viewport = page.viewport_size
+    nav(page, 'home')
+    venue = owner.request.get(base + '/api/venue', headers=headers).json()
+    main_tv = next(tv for tv in venue['tvs'] if tv['name'] == 'Main Bar')
+    other_tv = next(tv for tv in venue['tvs'] if tv['name'] == 'Patio')
+    assert main_tv['id'] != other_tv['id']
+    page.locator(f'[data-action="screen-select"][data-id="{main_tv["id"]}"]').click()
+    page.locator('[data-action="screen-channel"][data-id="bourbon"]').click()
+    expect(page.locator('[data-action="screen-channel"][data-id="bourbon"]')).to_have_attribute('aria-pressed', 'true')
+    play = page.locator('[data-action="screen-play"]')
+    expect(play).to_contain_text('Bourbon')
+    expect(play).to_contain_text('Main Bar')
+    expect(play).to_be_enabled()
+
+    def assert_reachable_primary():
+        # is_visible alone accepts elements below the fold or covered by another UI.
+        geometry = play.evaluate("""el => {
+            const r = el.getBoundingClientRect();
+            const hit = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2);
+            return {top:r.top, bottom:r.bottom, left:r.left, right:r.right,
+                width:r.width, height:r.height, viewportWidth:innerWidth,
+                viewportHeight:innerHeight, uncovered:!!hit && (el === hit || el.contains(hit))};
+        }""")
+        assert geometry['top'] >= 0 and geometry['bottom'] <= geometry['viewportHeight'], geometry
+        assert geometry['left'] >= 0 and geometry['right'] <= geometry['viewportWidth'], geometry
+        assert geometry['width'] >= 44 and geometry['height'] >= 44 and geometry['uncovered'], geometry
+
+    try:
+        for width, height in [(375, 667), (390, 844), (430, 932)]:
+            page.set_viewport_size({'width': width, 'height': height})
+            page.evaluate('window.scrollTo(0, 0)')
+            assert page.evaluate('document.documentElement.scrollWidth <= innerWidth'), width
+            assert_reachable_primary()
+            page.screenshot(path=str(output / f'console-play-{width}.png'), full_page=True)
+            page.evaluate('window.scrollTo(0, document.documentElement.scrollHeight)')
+            assert_reachable_primary()
+
+        # Check the rendered interface, excluding intentionally retained video artwork.
+        palette = page.evaluate("""() => ({
+            body:getComputedStyle(document.body).backgroundColor,
+            play:getComputedStyle(document.querySelector('[data-action="screen-play"]')).backgroundColor,
+            selected:getComputedStyle(document.querySelector('.channel-option.selected')).borderTopColor,
+            wordmark:getComputedStyle(document.querySelector('.simple-wordmark span')).color
+        })""")
+        for name, color in palette.items():
+            channels = [float(value) / 255 for value in re.findall(r'[\d.]+', color)[:3]]
+            assert len(channels) == 3, (name, color)
+            hue, saturation, value = colorsys.rgb_to_hsv(*channels)
+            assert not (25 <= hue * 360 <= 65 and saturation > .18 and value > .2), (name, color)
+        body = [float(value) for value in re.findall(r'[\d.]+', palette['body'])[:3]]
+        assert min(body) >= 230 and max(body) - min(body) <= 20, palette
+        passed('Primary Play stays reachable above the fold and after scrolling at 375, 390 and 430px, with a neutral light interface and no gold console accents')
+
+        # Make paused-state recovery observable. A queued apply is not proof that
+        # video resumed, and commands must target only the chosen screen.
+        commands = []
+        def record_command(request):
+            if request.url.endswith('/api/commands') and request.method == 'POST':
+                commands.append(request.post_data_json)
+        page.on('request', record_command)
+        try:
+            page.locator('[data-action="screen-command"][data-kind="pause"]').click()
+            wait(player, "document.getElementById('video').paused", timeout=12000)
+            expect(play).to_be_enabled(timeout=15000)
+            assert not other_player.locator('#video').evaluate('(video) => video.paused')
+            play.click()
+            wait(player, "!document.getElementById('video').paused && document.getElementById('video').currentTime > .2", timeout=25000)
+            expect(play).to_be_enabled(timeout=15000)
+            assert not other_player.locator('#video').evaluate('(video) => video.paused')
+            assert [command['kind'] for command in commands] == ['pause', 'apply', 'play'], commands
+            assert all(command['ids'] == [main_tv['id']] for command in commands), commands
+            assert commands[1]['mix']['worlds'] == {'bourbon': 'normal'}, commands
+            expect(page.locator(f'[data-action="screen-select"][data-id="{main_tv["id"]}"]')).to_have_attribute('aria-pressed', 'true')
+            passed('The phone console pauses and resumes real Main Bar playback, applies the chosen channel before Play, and leaves Patio playing')
+        finally:
+            page.remove_listener('request', record_command)
+    finally:
+        page.set_viewport_size(original_viewport)
 
 
 def screen_checks(owner, page, player, base, headers, output, passed):

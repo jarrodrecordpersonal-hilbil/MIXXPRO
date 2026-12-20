@@ -37,6 +37,10 @@ export async function venueRoutes(context){
       }
       if(method==='POST'&&/^\/api\/tvs\/[^/]+\/profile$/.test(path)){
         const {venue,user}=access(req,true),tvId=path.split('/')[3],tv=tvRows(venue.id).find(t=>t.id===tvId);if(!tv)fail(404,'TV not found.');
+        if(b.savedMixxId===null){
+          transaction(()=>{db.run('DELETE FROM tv_profiles WHERE tv_id=?',tvId);db.run('DELETE FROM tv_environments WHERE tv_id=?',tvId);});
+          audit(user.id,venue.id,'tv.programming.manual',{tvId});return json(res,200,{ok:true});
+        }
         const saved=db.get('SELECT id FROM saved_mixxes WHERE id=? AND venue_id=?',text(b.savedMixxId,'Saved MIXX',80),venue.id);if(!saved)fail(404,'Saved MIXX not found.');
         transaction(()=>{db.run('INSERT INTO tv_profiles(tv_id,saved_mixx_id,updated_at) VALUES(?,?,?) ON CONFLICT(tv_id) DO UPDATE SET saved_mixx_id=excluded.saved_mixx_id,updated_at=excluded.updated_at',tvId,saved.id,now());db.run('DELETE FROM tv_environments WHERE tv_id=?',tvId);});audit(user.id,venue.id,'tv.profile.changed',{tvId,savedMixxId:saved.id});return json(res,200,{ok:true});
       }

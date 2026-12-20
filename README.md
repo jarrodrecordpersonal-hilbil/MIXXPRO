@@ -17,9 +17,11 @@ npm start
 # Open http://localhost:3000/player/ in a second browser or HDMI-connected device.
 ```
 
-Create a venue account. On the TV open `/player/`. Enter its six-digit code in **TVs & remote → Pair TV**. Use a common HTTPS hostname for actual separate devices; `localhost` on another TV points to that TV, not your computer.
+Create a venue account. On the TV open `/player/`. In the dashboard choose **Screens → Add screen** and enter its six-digit code. Select that screen, choose a channel with available videos, and press **Play**. Use a common HTTPS hostname for actual separate devices; `localhost` on another TV points to that TV, not your computer.
 
-For the explicitly labelled six-second sample film, set `DEMO_MODE=true` locally, create an admin with `npm run admin -- --email you@example.test --role admin`, sign in, and choose **MIXXWAVE Admin → Load test films**. This mode is rejected in production. Demo metadata and video are samples, not real MIXXTANK programming.
+The operator interface uses **Screens**, **Content**, and **Live events** as its primary navigation. Schedules, screen management, venue offers, reports, and network administration remain under **Settings**. Playback commands target one selected screen by default. A received command and actual playback are displayed separately; only a connected screen reporting playback is shown as Playing. Content availability respects publication, readiness, rights, plan, and topic restrictions. Scheduled or assigned programs remain explicit overrides. Remove saved setup returns only the selected screen to manual channel choice; saved definitions and schedules stay in place. Empty channels are collapsed, and the primary Play action stays visible on phone screens.
+
+For the explicitly labelled six-second sample film, set `DEMO_MODE=true` locally, create an admin with `npm run admin -- --email you@example.test --role admin`, sign in, and choose **Settings → Network admin → Load test videos**. This mode is rejected in production. Demo metadata and video are samples, not real MIXXTANK programming.
 
 ## Implemented
 

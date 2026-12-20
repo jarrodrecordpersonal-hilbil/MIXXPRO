@@ -16,7 +16,7 @@ def finish_checks(page, context, base, database, out, passed):
         expect(target).to_have_attribute('aria-current', 'page')
 
     nav('tvs')
-    page.locator('.playback-controls-entry button').click()
+    page.locator('[data-playback-settings]').first.click()
     overlay = page.locator('.playback-controls-overlay')
     expect(overlay).to_contain_text('Pair a TV before applying a setup.')
     form = overlay.locator('[data-save]')
@@ -86,7 +86,7 @@ def finish_checks(page, context, base, database, out, passed):
         db.execute("UPDATE members SET role='viewer' WHERE user_id=?", (session['user']['id'],))
     page.reload()
     nav('tvs')
-    page.locator('.playback-controls-entry button').click()
+    page.locator('[data-playback-settings]').first.click()
     expect(overlay).to_contain_text('View only.')
     expect(overlay.locator('[data-save] button[type="submit"]')).to_be_disabled()
     expect(overlay.locator('[name="qr"]')).to_be_disabled()

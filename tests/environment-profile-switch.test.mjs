@@ -75,10 +75,92 @@ test('profile switch failure rolls back both selections, and withdrawal restores
   assert.equal((await request('/api/tvs/target/profile',{savedMixxId:replacement},owner.headers)).status,500);
   assert.equal(app.db.get('SELECT saved_mixx_id FROM tv_profiles WHERE tv_id=?','target').saved_mixx_id,previous);
   assert.equal((await manifest()).environmentId,environmentId);
+  assert.equal((await request('/api/tvs/target/profile',{savedMixxId:null},owner.headers)).status,500);
+  assert.equal(app.db.get('SELECT saved_mixx_id FROM tv_profiles WHERE tv_id=?','target').saved_mixx_id,previous,'a failed manual reset restores the profile removed earlier in the transaction');
+  assert.equal((await manifest()).environmentId,environmentId);
+  assert.equal(app.db.get("SELECT COUNT(*) n FROM audit WHERE action='tv.programming.manual'").n,0);
   app.db.raw.exec('DROP TRIGGER reject_switch');
   assert.equal((await request('/api/admin/environments/'+environmentId+'/withdraw',{},owner.headers)).status,200);
   const fallback=await manifest();
   assert.equal(fallback.environmentId,null);
   assert.equal(fallback.savedMixxId,previous);
   assert.equal(fallback.playbackMode,'no-ads');
+});
+
+for(const fallback of ['screen','venue'])test(`manual channel selection restores the ${fallback} mix and preserves other screens and saved definitions`,async t=>{
+  const {app,request,owner,environmentId,profile,manifest}=await fixture(t);
+  const venueMix={mode:'single',worlds:{travel:'normal'},subcategories:{},minutes:90,seed:11};
+  const screenMix={mode:'single',worlds:{bourbon:'normal'},subcategories:{},minutes:180,seed:7};
+  app.db.run('UPDATE venues SET mix=? WHERE id=?',JSON.stringify(venueMix),owner.venueId);
+  app.db.run('UPDATE tvs SET mix=? WHERE id=?',fallback==='screen'?JSON.stringify(screenMix):null,'target');
+  const savedMixxId=await profile('clean');
+  for(const tv of ['target','untouched']){
+    assert.equal((await request('/api/tvs/'+tv+'/profile',{savedMixxId},owner.headers)).status,200);
+    assert.equal((await request('/api/tvs/'+tv+'/environment',{environmentId},owner.headers)).status,200);
+  }
+  const definitions=()=>({profiles:app.db.all('SELECT * FROM saved_mixxes ORDER BY id'),environments:app.db.all('SELECT * FROM curated_environments ORDER BY id')});
+  const savedDefinitions=definitions(),untouched=await manifest('untouched'),before=await manifest();
+  const commandCount=app.db.get('SELECT COUNT(*) n FROM commands').n;
+  assert.equal((await request('/api/tvs/target/profile',{savedMixxId:null},owner.headers)).status,200);
+  const after=await manifest();
+  assert.equal(after.environmentId,null);
+  assert.equal(after.savedMixxId,null);
+  assert.deepEqual(after.mix,fallback==='screen'?screenMix:venueMix);
+  assert.equal(after.playbackMode,'full');
+  assert.notEqual(after.id,before.id);
+  assert.equal(app.db.get('SELECT COUNT(*) n FROM tv_profiles WHERE tv_id=?','target').n,0);
+  assert.equal(app.db.get('SELECT COUNT(*) n FROM tv_environments WHERE tv_id=?','target').n,0);
+  assert.deepEqual(await manifest('untouched'),untouched,'another screen keeps its active environment and manifest');
+  assert.equal(app.db.get('SELECT saved_mixx_id FROM tv_profiles WHERE tv_id=?','untouched').saved_mixx_id,savedMixxId);
+  assert.deepEqual(definitions(),savedDefinitions,'manual screen selection does not edit or delete reusable definitions');
+  assert.equal(app.db.get('SELECT COUNT(*) n FROM commands').n,commandCount,'changing the assignment does not queue a Play command');
+  const venue=(await request('/api/venue',undefined,owner.headers)).body;
+  assert.equal(venue.tvs.find(tv=>tv.id==='target').programming.source,fallback);
+  const recorded=app.db.get("SELECT actor_id,venue_id,detail FROM audit WHERE action='tv.programming.manual' ORDER BY created_at DESC LIMIT 1");
+  assert.equal(recorded.actor_id,owner.userId);
+  assert.equal(recorded.venue_id,owner.venueId);
+  assert.deepEqual(JSON.parse(recorded.detail),{tvId:'target'});
+});
+
+test('manual channel selection leaves an active schedule and its selected programming intact',async t=>{
+  const {app,request,owner,environmentId,profile,manifest}=await fixture(t);
+  const savedMixxId=await profile('clean');
+  assert.equal((await request('/api/tvs/target/profile',{savedMixxId},owner.headers)).status,200);
+  assert.equal((await request('/api/tvs/target/environment',{environmentId},owner.headers)).status,200);
+  app.db.run("UPDATE venues SET timezone='UTC' WHERE id=?",owner.venueId);
+  const minutes=new Date().getUTCHours()*60+new Date().getUTCMinutes();
+  const time=value=>{const normalized=(value+1440)%1440;return String(Math.floor(normalized/60)).padStart(2,'0')+':'+String(normalized%60).padStart(2,'0');};
+  const mix={mode:'single',worlds:{travel:'normal'},subcategories:{},minutes:90,seed:19};
+  const scheduled=await request('/api/schedules',{name:'Active schedule',days:[0,1,2,3,4,5,6],tvIds:['target'],start:time(minutes-30),end:time(minutes+30),theme:'modern-luxury',mix},owner.headers);
+  assert.equal(scheduled.status,201);
+  const savedSchedule=app.db.get('SELECT * FROM schedules WHERE id=?',scheduled.body.id);
+  const before=(await request('/api/venue',undefined,owner.headers)).body.tvs.find(tv=>tv.id==='target');
+  assert.equal(before.programming.source,'schedule');
+  assert.equal((await request('/api/tvs/target/profile',{savedMixxId:null},owner.headers)).status,200);
+  const after=(await request('/api/venue',undefined,owner.headers)).body.tvs.find(tv=>tv.id==='target');
+  assert.equal(after.programming.source,'schedule');
+  assert.equal(after.programming.scheduleId,scheduled.body.id);
+  assert.deepEqual(after.programming.mix,mix);
+  assert.equal(after.programming.environmentId,null);
+  assert.equal(after.programming.savedMixxId,null);
+  assert.deepEqual((await manifest()).mix,mix);
+  assert.deepEqual(app.db.get('SELECT * FROM schedules WHERE id=?',scheduled.body.id),savedSchedule);
+  assert.equal((await manifest('untouched')).environmentId,environmentId);
+});
+
+test('manual channel selection remains read-only for a viewer and available to a venue manager',async t=>{
+  const {app,request,owner,environmentId,profile,manifest}=await fixture(t);
+  const savedMixxId=await profile('no-ads');
+  assert.equal((await request('/api/tvs/target/profile',{savedMixxId},owner.headers)).status,200);
+  assert.equal((await request('/api/tvs/target/environment',{environmentId},owner.headers)).status,200);
+  app.db.run("UPDATE members SET role='viewer' WHERE venue_id=? AND user_id=?",owner.venueId,owner.userId);
+  assert.equal((await request('/api/tvs/target/profile',{savedMixxId:null},owner.headers)).status,403);
+  assert.equal((await manifest()).environmentId,environmentId);
+  assert.equal(app.db.get('SELECT saved_mixx_id FROM tv_profiles WHERE tv_id=?','target').saved_mixx_id,savedMixxId);
+  assert.equal(app.db.get("SELECT COUNT(*) n FROM audit WHERE action='tv.programming.manual'").n,0);
+  app.db.run("UPDATE members SET role='manager' WHERE venue_id=? AND user_id=?",owner.venueId,owner.userId);
+  assert.equal((await request('/api/tvs/target/profile',{savedMixxId:null},owner.headers)).status,200);
+  const after=await manifest();
+  assert.equal(after.environmentId,null);
+  assert.equal(after.savedMixxId,null);
 });

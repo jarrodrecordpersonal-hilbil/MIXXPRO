@@ -23,7 +23,7 @@ def environment_checks(owner, page, player, player2, player_context, base, heade
     nav(page, 'mixx')
     original_viewport = page.viewport_size
     page.set_viewport_size({'width': 390, 'height': 844})
-    page.locator('.playback-controls-entry button').click()
+    page.locator('[data-playback-settings]').first.click()
     overlay = page.locator('.playback-controls-overlay')
     assert page.evaluate('document.documentElement.scrollWidth<=innerWidth')
     environment_button = overlay.locator(f'[data-environment="{environment_id}"][data-target="all"]')

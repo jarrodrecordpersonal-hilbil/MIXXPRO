@@ -12,7 +12,7 @@ import time
 import urllib.request
 import uuid
 from playwright.sync_api import sync_playwright, expect
-from screen_browser_checks import screen_checks
+from screen_browser_checks import screen_checks, console_checks
 from environment_browser_checks import environment_checks
 from curator_browser_checks import curator_checks
 from game_browser_checks import game_checks
@@ -102,12 +102,14 @@ with tempfile.TemporaryDirectory(prefix='mixxpro-native-') as temp:
                     page.locator('input[name="email"]').fill('native-' + uuid.uuid4().hex[:10] + '@example.test')
                     page.locator('input[name="password"]').fill('native-browser-test-password-2026')
                     page.locator('[data-form="auth"] button[type=submit]').click()
-                    expect(page.get_by_role('heading', name='Home.')).to_be_visible()
-                    for primary in ['home','mixx','tvs','revenue']:
+                    expect(page.get_by_role('heading', name='Screens', exact=True)).to_be_visible()
+                    for primary in ['home','mixx','games']:
                         expect(page.locator(f'[data-page="{primary}"]').first).to_be_visible()
                     assert page.locator('[data-stream-settings]').count() == 1
                     assert page.locator('[data-page="billing"],[data-page="themes"],[data-go="themes"]').count() == 0
-                    passed('Streamlined venue shell exposes Home, MIXX, TV, Results with secondary Settings')
+                    for secondary in ['tvs','revenue']:
+                        expect(page.locator(f'nav [data-stream-settings] [data-page="{secondary}"]')).to_have_count(1)
+                    passed('Venue shell exposes Screens, Content and Live events; management and reports remain in Settings')
                     session = owner.request.get(BASE + '/api/session').json()
                     venue_id = session['venues'][0]['id']
                     headers = {'X-Venue-Id': venue_id, 'X-CSRF-Token': session['csrf']}
@@ -122,7 +124,7 @@ with tempfile.TemporaryDirectory(prefix='mixxpro-native-') as temp:
                     response = owner.request.patch(BASE + '/api/venue', headers=headers, data={'theme':'speakeasy'})
                     assert response.status == 200, response.text()
                     page.reload()
-                    expect(page.get_by_role('heading', name='Home.')).to_be_visible()
+                    expect(page.get_by_role('heading', name='Screens', exact=True)).to_be_visible()
                     nav(page, 'mixx')
                     page.locator('[data-mode="blend"]').click()
                     page.locator('[data-action="world"][data-id="bourbon"]').click()
@@ -151,6 +153,7 @@ with tempfile.TemporaryDirectory(prefix='mixxpro-native-') as temp:
                     with page.expect_response(lambda r: r.url.endswith('/api/tvs/claim')):
                         page.locator('dialog button[type=submit]').click()
                     expect(page.locator('#dialog')).not_to_be_visible()
+                    expect(page.get_by_role('heading', name='Screens', exact=True)).to_be_visible()
                     wait(player, "document.getElementById('video').currentTime>.2&&!document.getElementById('video').paused", timeout=25000)
                     wait(player, "async()=>{const {all}=await import('/player/offline.mjs');return (await all('media')).some(m=>m.blob instanceof Blob&&m.blob.size>0);}", timeout=20000)
                     player.evaluate('navigator.serviceWorker.ready')
@@ -160,12 +163,22 @@ with tempfile.TemporaryDirectory(prefix='mixxpro-native-') as temp:
                     assert saved['venue']['mix']['worlds']['golf']=='normal'
                     assert saved['venue']['theme']=='speakeasy'
                     nav(page,'home')
-                    page.locator('[data-action="refresh-venue"]').click()
-                    expect(page.locator('[data-setup-step="pair"]')).to_have_attribute('data-ready','true')
-                    expect(page.locator('[data-setup-step="play"]')).to_have_attribute('data-ready','true',timeout=20000)
+                    for _ in range(40):
+                        telemetry=owner.request.get(BASE+'/api/venue',headers=headers).json()
+                        main_screen=next(tv for tv in telemetry['tvs'] if tv['name']=='Main Bar')
+                        if main_screen['online'] and main_screen['playing']:
+                            break
+                        time.sleep(.25)
+                    assert main_screen['online'] and main_screen['playing'], main_screen
+                    with page.expect_response(lambda r: r.url.endswith('/api/venue') and r.request.method=='GET') as refreshed:
+                        page.locator('[data-action="refresh-venue"]').click()
+                    fresh_screen=next(tv for tv in refreshed.value.json()['tvs'] if tv['id']==main_screen['id'])
+                    expect(page.locator(f'[data-action="screen-select"][data-id="{main_screen["id"]}"]')).to_have_attribute('aria-pressed','true')
+                    expect(page.locator('.console-monitor .playback-state')).to_contain_text('Playing',timeout=20000)
+                    expect(page.locator('.console-monitor h3')).to_have_text(fresh_screen['current_title'])
                     page.screenshot(path=str(OUT/'pilot-playing-home-desktop.png'),full_page=True)
                     nav(page,'tvs')
-                    passed('Save & pair starts the first TV with the newly selected MIXX and Home reports actual player playback')
+                    passed('Save & pair returns to Screens with the selected player and actual heartbeat-reported playback')
                     assert player.locator('.player-sound').count() == 0
                     expect(player.locator('#sound-activate')).to_be_hidden()
                     passed('Normal playback has no persistent sound-control strip')
@@ -186,6 +199,9 @@ with tempfile.TemporaryDirectory(prefix='mixxpro-native-') as temp:
                     with page.expect_response(lambda r: r.url.endswith('/api/tvs/claim')):
                         page.locator('dialog button[type=submit]').click()
                     wait(player2, "document.getElementById('video').currentTime>.2&&!document.getElementById('video').paused", timeout=25000)
+                    expect(page.get_by_role('heading', name='Screens', exact=True)).to_be_visible()
+                    console_checks(owner, page, player, player2, BASE, headers, OUT, passed, nav, wait)
+                    nav(page,'tvs')
 
                     # Selected TV remote: volume changes the actual HTMLMediaElement and does not touch the other TV.
                     page.locator('[data-action="tv-remote"]').filter(has=page.locator('xpath=..')).first if False else None

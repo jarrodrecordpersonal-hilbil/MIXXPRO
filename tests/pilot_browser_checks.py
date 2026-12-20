@@ -1,17 +1,40 @@
 """First-use guidance with real saved state in the disposable pilot fixture."""
 from playwright.sync_api import expect
 import sqlite3
+import time
 
 
 def pilot_checks(page, context, base, database, out, passed):
-    setup=page.locator('[data-venue-setup]')
-    expect(setup).to_contain_text('Get your first screen playing.')
-    expect(setup.locator('[data-setup-step="pair"]')).to_have_attribute('data-ready','false')
+    setup=page.locator('[data-screen-console]')
+    expect(setup).to_contain_text('Connect your first screen')
+    expect(setup.locator('[data-action="screen-select"]')).to_have_count(0)
+    expect(setup.locator('[data-action="screen-play"]')).to_have_count(0)
+    expect(setup.locator('a[href="/player/"]')).to_be_visible()
     expect(page.locator('.room-control,.stats')).to_have_count(0)
     page.screenshot(path=str(out/'pilot-home-desktop.png'),full_page=True)
-    setup.locator('[data-page="mixx"]').click()
+    page.locator('nav [data-page="mixx"]').click()
+    # Empty channels explain their availability without offering a dead selection.
+    empty_channels = page.locator('[data-action="world"]')
+    assert empty_channels.count() > 0
+    for channel in empty_channels.all():
+        expect(channel).to_be_disabled()
+        expect(channel).to_contain_text('No videos available')
+    expect(page.locator('[data-action="world"][data-id="bourbon"]')).to_have_attribute('aria-pressed','false')
+    expect(page.locator('[data-action="apply-mix"]')).to_contain_text('Save & add screen')
+    expect(page.locator('[data-action="apply-mix"]')).to_be_disabled()
+    expect(page.locator('.main')).to_contain_text('No videos match the selected channels.')
+    passed('Empty content channels are explicitly unavailable and cannot start a save-and-pair playback flow')
+    # Metadata-only local fixture: no player is paired and no provider is contacted.
+    # Keep the save/pair error path covered once eligible content exists.
+    with sqlite3.connect(database) as db:
+        db.execute("INSERT INTO content(id,title,worlds,tags,duration,provider,asset_id,status,ready,rights_confirmed,created_at) VALUES(?,?,?,?,?,?,?,?,?,?,?)",
+            ('pilot-local-video','Synthetic metadata fixture','["bourbon"]','[]',60,'bunny','disposable-no-provider-request','published',1,1,int(time.time()*1000)))
+    page.reload()
+    page.locator('nav [data-page="mixx"]').click()
+    expect(page.locator('[data-action="world"][data-id="bourbon"]')).to_be_enabled()
+    expect(page.locator('[data-action="world"][data-id="golf"]')).to_be_disabled()
     page.locator('[data-action="world"][data-id="bourbon"]').click()
-    expect(page.locator('[data-action="apply-mix"]')).to_contain_text('Save & pair a TV')
+    expect(page.locator('[data-action="apply-mix"]')).to_be_enabled()
     page.route('**/api/venue',lambda route: route.fulfill(status=503,content_type='application/json',body='{"error":"Save temporarily unavailable."}') if route.request.method=='PATCH' else route.continue_())
     page.locator('[data-action="apply-mix"]').click()
     expect(page.locator('#toast')).to_contain_text('Save temporarily unavailable.')
@@ -25,14 +48,16 @@ def pilot_checks(page, context, base, database, out, passed):
     assert venue['venue']['mix']['worlds']=={'bourbon':'normal'}
     page.get_by_role('button',name='Close dialog',exact=True).click()
     page.locator('nav [data-page="home"]').click()
-    expect(setup.locator('[data-setup-step="play"]')).to_contain_text('Bourbon')
-    expect(setup.locator('[data-setup-step="play"]')).to_have_attribute('data-ready','false')
-    passed('First-use Home leads to real actions; Save & pair persists the chosen MIXX and a failed save keeps the draft without opening pairing')
+    expect(setup).to_contain_text('Connect your first screen')
+    expect(setup.locator('.playback-state')).to_have_count(0)
+    saved=context.request.get(base+'/api/venue',headers={'X-Venue-Id':venue_id}).json()
+    assert saved['venue']['mix']['worlds']=={'bourbon':'normal'} and saved['tvs']==[]
+    passed('First-use Screens and Content lead to real actions; Save & add screen persists the chosen mix and a failed save preserves the draft')
 
     page.set_viewport_size({'width':390,'height':844})
     assert page.evaluate('document.documentElement.scrollWidth<=innerWidth')
-    setup.locator('.venue-setup-help summary').click()
-    expect(setup.locator('.venue-setup-help')).to_contain_text('It does not grant venue remote access.')
+    expect(setup.locator('a[href="/player/"]')).to_have_attribute('target','_blank')
+    expect(setup.locator('a[href^="/r/"]')).to_have_count(0)
     page.screenshot(path=str(out/'pilot-home-mobile.png'),full_page=True)
     page.locator('[data-action="menu"]').click()
     settings=page.locator('nav [data-stream-settings]')
@@ -51,21 +76,25 @@ def pilot_checks(page, context, base, database, out, passed):
     page.locator('nav [data-page="home"]').click()
     expect(setup).to_be_visible()
 
-    setup.locator('[data-action="pair"]').click()
+    setup.locator('[data-action="pair"]').first.click()
     expect(page.locator('#dialog [name="code"]')).to_be_visible()
     assert page.locator('#dialog').evaluate('(el)=>el.scrollWidth<=el.clientWidth')
     page.screenshot(path=str(out/'pilot-pairing-mobile.png'),full_page=True)
     page.get_by_role('button',name='Close dialog',exact=True).click()
-    passed('Phone setup preserves the open menu through status refresh, fits pairing and distinguishes venue remote access from a public TV QR')
+    passed('Phone setup preserves the open menu through refresh, fits pairing and opens the dedicated player instead of a consumer QR route')
 
     session=context.request.get(base+'/api/session').json()
     with sqlite3.connect(database) as db:db.execute("UPDATE members SET role='viewer' WHERE user_id=?",(session['user']['id'],))
     page.set_viewport_size({'width':1440,'height':1050});page.reload()
-    expect(setup).to_contain_text('View only.')
-    expect(setup.locator('[data-action="pair"]')).to_be_disabled()
-    setup.locator('[data-page="mixx"]').click()
+    expect(setup).to_be_visible()
+    assert context.request.get(base+'/api/venue',headers={'X-Venue-Id':venue_id}).json()['role']=='viewer'
+    for control in setup.locator('[data-action="pair"]').all():
+        expect(control).to_be_disabled()
+    page.locator('nav [data-page="mixx"]').click()
     for selector in ['[data-action="save-mix"]','[data-action="apply-mix"]','[data-action="world"][data-id="bourbon"]']:
         expect(page.locator(selector)).to_be_disabled()
+    settings=page.locator('nav [data-stream-settings]')
+    if not settings.evaluate('(el)=>el.open'):settings.locator('summary').click()
     page.locator('nav [data-page="tvs"]').click()
     expect(page.locator('[data-action="pair"]').first).to_be_disabled()
     with sqlite3.connect(database) as db:db.execute("UPDATE members SET role='owner' WHERE user_id=?",(session['user']['id'],))

@@ -1,3 +1,4 @@
+import {programmingLibrary,screenProgramming} from '../programming.mjs';
 /** Auth API routes. Authorization remains inside every scoped operation. */
 export async function authRoutes(context){
   const {req,res,path,method,url,ip,b,raw,db,config,uiVersion,json,audit,transaction,readSession,requireSession,access,admin,device,getVenue,schedulesFor,tvRows,issueSession,createVenue,enqueue,summarize,effective,manifest,billing,id,now,types,DEFAULT_MIX,parse,escape,token,hash,mac,equal,passwordHash,verifyPassword,verifyHook,rateLimit,fail,text,integer,choice,mixDefinition,WORLDS,THEMES,hardwareEligible,commission,bunnyUrl,bunnyList,bunnyVideo,r2UploadUrl,destinationUrl,qrSvg}=context;
@@ -67,8 +68,10 @@ export async function authRoutes(context){
       }
       if(method==='GET'&&path==='/api/venue'){
         const {venue,role}=access(req),stamp=now();
+        const library=programmingLibrary(db,venue,{demo:config.DEMO_MODE,now:stamp});
+        const screens=tvRows(venue.id).map(tv=>screenProgramming(context,tv,venue,library,stamp));
         const billboards=db.get('SELECT COUNT(*) total,COALESCE(SUM(CASE WHEN p.active=1 AND p.ends_at>? THEN 1 ELSE 0 END),0) published,COALESCE(SUM(CASE WHEN p.active=1 AND p.ends_at>? AND p.starts_at>? THEN 1 ELSE 0 END),0) scheduled FROM venue_billboards b LEFT JOIN promotions p ON p.id=b.promotion_id AND p.venue_id=b.venue_id WHERE b.venue_id=?',stamp,stamp,stamp,venue.id);
-        return json(res,200,{venue,role,setup:{billboards},tvs:tvRows(venue.id),metrics:summarize(venue.id),schedules:schedulesFor(venue.id),promotions:db.all('SELECT * FROM promotions WHERE venue_id=? ORDER BY created_at DESC',venue.id),contracts:db.all('SELECT * FROM contracts WHERE venue_id=? ORDER BY created_at DESC',venue.id)});
+        return json(res,200,{venue,role,setup:{billboards},tvs:screens,library,metrics:summarize(venue.id),schedules:schedulesFor(venue.id),promotions:db.all('SELECT * FROM promotions WHERE venue_id=? ORDER BY created_at DESC',venue.id),contracts:db.all('SELECT * FROM contracts WHERE venue_id=? ORDER BY created_at DESC',venue.id)});
       }
       if(method==='PATCH'&&path==='/api/venue'){
         const {venue,user}=access(req,true);const name=b.name===undefined?venue.name:text(b.name,'Venue name',80),theme=b.theme===undefined?venue.theme:choice(b.theme,THEMES.map(t=>t.id),'theme');
