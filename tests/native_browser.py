@@ -227,8 +227,7 @@ with tempfile.TemporaryDirectory(prefix='mixxpro-native-') as temp:
                         expect(dialog.locator('[data-audio-status]')).to_contain_text('Blocked')
                         player.locator('#sound-activate').click()
                         wait(player, "!document.getElementById('video').muted&&!document.getElementById('video').paused", timeout=12000)
-                        main_card.locator('[data-action="tv-remote"]').click()
-                        dialog = page.locator('#dialog')
+                        # Local TV activation leaves the owner's remote dialog open.
                         dialog.locator('[data-action="audio-mute"][data-muted="false"]').click()
                     wait(player, "!document.getElementById('video').muted", timeout=12000)
                     expect(dialog.locator('[data-audio-status]')).to_contain_text('Applied')
