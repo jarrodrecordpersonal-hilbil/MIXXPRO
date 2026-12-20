@@ -5,7 +5,7 @@ const source=name=>readFileSync(new URL('../'+name,import.meta.url),'utf8');
 
 test('MIXX MEASURE names the analytics page, navigation and CSV exports',()=>{
   assert.match(source('apps/web/screens/index.html'),/<title>MIXX MEASURE · Screen activity<\/title>/);
-  assert.match(source('apps/web/screens/link.mjs'),/a\.textContent='MIXX MEASURE'/);
+  assert.match(source('apps/web/screens/link.mjs'),/a\.textContent='Screen activity'/);
   const app=source('apps/web/screens/app.mjs');
   assert.match(app,/aria-label="MIXX MEASURE"/);
   assert.match(app,/MIXX MEASURE · SCREEN ANALYTICS/);

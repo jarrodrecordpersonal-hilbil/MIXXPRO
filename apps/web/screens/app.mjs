@@ -1,11 +1,12 @@
+import {resolveReportStart,validateReportSelection,collectTradeHandoff,MAX_HANDOFF_RECORDS} from './handoff.mjs';
 const $=selector=>document.querySelector(selector);
 const h=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const DAY=86400000,date=value=>new Date(value).toISOString().slice(0,10);
 const when=value=>value?new Date(value).toISOString().replace('T',' ').replace(/\.\d+Z$/,' UTC'):'Not reported';
 const duration=value=>`${Number(value||0).toLocaleString('en-US',{maximumFractionDigits:1})} sec`;
-let session,venueId='',scope='venue',options,report,filters={},busy=false,rollingWindow=true;
-async function api(path,body,method='GET') {
-  const r=await fetch('/api'+path,{method,headers:{'X-Venue-Id':venueId,'X-CSRF-Token':session?.csrf||'',...(body?{'Content-Type':'application/json'}:{})},body:body?JSON.stringify(body):undefined,cache:'no-store'});
+let session,venueId='',scope='venue',options,report,reportSelection,filters={},busy=false,rollingWindow=true,tradeReference='';
+async function api(path,body,method='GET',requestVenueId=venueId) {
+  const r=await fetch('/api'+path,{method,headers:{'X-Venue-Id':requestVenueId,'X-CSRF-Token':session?.csrf||'',...(body?{'Content-Type':'application/json'}:{})},body:body?JSON.stringify(body):undefined,cache:'no-store'});
   const data=await r.json();if(!r.ok)throw new Error(data.error||'Unable to load MIXX MEASURE.');return data;
 }
 function message(text,error=false){const el=$('#toast');el.textContent=text;el.className='show'+(error?' error':'');clearTimeout(message.timer);message.timer=setTimeout(()=>el.className='',6500);}
@@ -36,6 +37,7 @@ function render() {
     ${input('Video title','q',filters.q||'')}${input('City · exact match','city',filters.city||'')}${input('State / region · exact match','region',filters.region||'')}
     ${scope!=='venue'?selection('Screen · select a venue first','tvId',[['','All screens'],...options.tvs.map(t=>[t.id,t.name])],filters.tvId||''):'<div></div>'}
     <div class="actions"><button type="submit" class="btn">Show activity</button><button type="button" class="btn secondary" data-action="refresh">Refresh reports</button><span class="small">Up to 31 days at a time. Times shown in UTC.</span></div></form></section>
+    <details class="panel section" data-trade-handoff><summary><strong>MIXX Trade handoff</strong> <span class="small">Download this filtered playback window</span></summary><p class="small section">Use this file for the matching Trade campaign’s evidence review. The reference below is supplied by you; it does not connect accounts or change the recorded MIXXWAVE campaign IDs.</p><label class="field"><span class="label">MIXX Trade campaign reference · optional</span><input name="tradeReference" value="${h(tradeReference)}" maxlength="160" placeholder="Paste a reference from your Trade program"></label><div class="actions"><button type="button" class="btn secondary" data-action="trade-handoff">Download for MIXX Trade</button><a class="btn ghost" href="https://mixxtrade.com/team.html" target="_blank" rel="noopener">Open MIXX Trade</a></div><p class="small section" data-handoff-status role="status" aria-live="polite">All pages in the current filter, up to ${MAX_HANDOFF_RECORDS.toLocaleString()} playback records. JSON for manual review; no automatic import. Demo flags stay in the file. Map visits, challenge completion and sales are not measured by this export.</p></details>
     <section class="panel section"><div class="activity-bar"><div><h2>What played, and where.</h2><p class="small">${report.total} playback records · latest received ${when(summary.lastReceivedAt)}</p></div><button class="btn secondary small" data-action="export" ${report.rows.length?'':'disabled'}>Export this page · CSV</button></div>
     ${report.rows.length?`<div class="table-wrap section" tabindex="0" aria-label="Playback records. Scroll horizontally for additional columns."><table><thead><tr><th>What played</th><th>Venue / screen</th><th>Where</th><th>First / last report</th><th>Time played</th><th>Outcome</th><th>Playback source</th></tr></thead><tbody>${report.rows.map(rowHtml).join('')}</tbody></table></div>`:
     '<div class="empty section"><h3>No screen reports in this window.</h3><p>Pair a player and play an approved video. Start-only reports do not add screen-hours. Offline activity appears after the player reconnects.</p></div>'}
@@ -44,10 +46,15 @@ function render() {
     <section class="privacy-note"><h3>Clear about what the data means.</h3><ul class="bullets"><li>A screen report is not proof that a person watched, nor that the physical TV panel was powered on.</li><li>Reported seconds exclude time the player did not report as playing. “Ended” does not certify uninterrupted attention or a full human view.</li><li>Venue location is entered by staff. Old records without a location remain unknown; editing a venue does not rewrite its history.</li><li>Offline reports arrive later. Cache/network source is not a Bunny bandwidth bill. QR visits and orders remain separately attributed to venue, screen, content, and campaign—not assumed human viewing.</li></ul></section>`;
 }
 async function load(reset=true){
-  if(reset){delete filters.asOf;delete filters.offset;if(rollingWindow){delete filters.from;delete filters.to;}}
-  options=await api('/screen-activity/options?'+query());
-  report=await api('/screen-activity?'+query());
-  filters.asOf=String(report.asOf);filters.from=String(report.from);filters.to=String(report.to);
+  const nextFilters={...filters};
+  if(reset){delete nextFilters.asOf;delete nextFilters.offset;if(rollingWindow){delete nextFilters.from;delete nextFilters.to;}}
+  const selection={scope,venueId,filters:nextFilters},parameters=new URLSearchParams({scope,...nextFilters}).toString();
+  const nextOptions=await api('/screen-activity/options?'+parameters);
+  validateReportSelection(selection,nextOptions);
+  const nextReport=await api('/screen-activity?'+parameters);
+  options=nextOptions;report=nextReport;
+  filters={...nextFilters,asOf:String(report.asOf),from:String(report.from),to:String(report.to)};
+  reportSelection={scope,venueId,filters:{...filters}};
   render();
 }
 function editLocation(){const l=options.location||{},d=$('#location-dialog');
@@ -61,18 +68,28 @@ function csv(){
   const url=URL.createObjectURL(new Blob([lines.map(r=>r.map(cell).join(',')).join('\r\n')],{type:'text/csv;charset=utf-8'}));
   const a=document.createElement('a');a.href=url;a.download=`MIXX MEASURE-screen-activity-page-${Math.floor(report.offset/report.limit)+1}.csv`;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
 }
+async function tradeHandoff(){
+  const status=$('[data-handoff-status]'),selection=structuredClone(reportSelection),snapshot=structuredClone(report),reference=tradeReference;
+  status.textContent='Preparing every page in the displayed report window…';
+  const handoff=await collectTradeHandoff({selection,snapshot,reference,readReport:path=>api(path,undefined,'GET',selection.venueId),onProgress:(done,total)=>{status.textContent=`Preparing ${done.toLocaleString()} of ${total.toLocaleString()} playback records…`;}});
+  const url=URL.createObjectURL(new Blob([JSON.stringify(handoff,null,2)+'\n'],{type:'application/json'})),a=document.createElement('a');
+  a.href=url;a.download=`MIXXWAVE_Trade_Playback_${date(snapshot.from)}_${date(snapshot.to-1)}.json`;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+  status.textContent=`Downloaded ${handoff.completeness.records.toLocaleString()} playback records for manual evidence review. Nothing was sent to MIXX Trade.`;
+}
 document.addEventListener('click',async event=>{
   const b=event.target.closest('button[data-action],button[data-scope]');if(!b||busy||b.disabled)return;
   if(b.dataset.action==='close-location'){$('#location-dialog').close();return;}
   if(b.dataset.action==='location'){editLocation();return;}
   if(b.dataset.action==='export'){csv();return;}
   busy=true;b.disabled=true;try{
-    if(b.dataset.scope){scope=b.dataset.scope;filters={};rollingWindow=true;await load();}
+    if(b.dataset.action==='trade-handoff'){await tradeHandoff();}
+    else if(b.dataset.scope){scope=b.dataset.scope;filters={};rollingWindow=true;await load();}
     else if(b.dataset.action==='next'){filters.offset=String(report.offset+report.limit);await load(false);}
     else if(b.dataset.action==='previous'){filters.offset=String(Math.max(0,report.offset-report.limit));await load(false);}
     else await load();
-  }catch(error){message(error.message,true);}finally{busy=false;if(b.isConnected)b.disabled=false;}
+  }catch(error){if(b.dataset.action==='trade-handoff'&&$('[data-handoff-status]'))$('[data-handoff-status]').textContent=error.message;message(error.message,true);}finally{busy=false;if(b.isConnected)b.disabled=false;}
 });
+document.addEventListener('input',event=>{if(event.target.name==='tradeReference')tradeReference=event.target.value;});
 document.addEventListener('change',async event=>{
   if(event.target.name!=='venueId')return;
   try{const v=event.target.value;const next=await api('/screen-activity/options?'+new URLSearchParams({scope,venueId:v}));
@@ -90,7 +107,7 @@ document.addEventListener('submit',async event=>{
   }catch(error){const target=form.querySelector('.form-error');if(target)target.textContent=error.message;message(error.message,true);}
   finally{busy=false;if(button.isConnected)button.disabled=false;}
 });
-async function start(){session=await api('/session');venueId=localStorage.getItem('mixx-venue')||'';
-  if(!session.venues.some(v=>v.id===venueId))venueId=session.venues[0]?.id||'';
-  scope=session.user.role==='admin'?'network':session.user.role==='brand'?'brand':'venue';await load();}
+async function start(){session=await api('/session');
+  const selected=resolveReportStart({session,search:window.location.search,storedVenueId:localStorage.getItem('mixx-venue')||''});
+  venueId=selected.venueId;scope=selected.scope;filters=selected.filters;await load();}
 start().catch(error=>{$('#app').innerHTML=`<div class="activity-error"><h2>MIXX MEASURE is unavailable.</h2><p>${h(error.message)}</p><a class="btn secondary section" href="/">Return to sign in</a></div>`;});

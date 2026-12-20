@@ -21,6 +21,8 @@ Create a venue account. On the TV open `/player/`. In the dashboard choose **Scr
 
 The operator interface uses **Screens**, **Content**, and **Live events** as its primary navigation. Schedules, screen management, venue offers, reports, and network administration remain under **Settings**. Playback commands target one selected screen by default. A received command and actual playback are displayed separately; only a connected screen reporting playback is shown as Playing. Content availability respects publication, readiness, rights, plan, and topic restrictions. Scheduled or assigned programs remain explicit overrides. Remove saved setup returns only the selected screen to manual channel choice; saved definitions and schedules stay in place. Empty channels are collapsed, and the primary Play action stays visible on phone screens.
 
+The [ecosystem MVP](docs/MIXXWAVE-MVP.md) adds **Guest experience** and **Screen activity** beside the selected screen. Publish an exact MIXX Map venue/challenge invitation through the existing draft/publish controls; eligible landscape playback now supports its compact discovery QR. Live-event QR presentation retains priority. Download the selected playback window for a manual MIXX Trade evidence review; shared identity, POS and automatic campaign attribution remain separate work.
+
 For the explicitly labelled six-second sample film, set `DEMO_MODE=true` locally, create an admin with `npm run admin -- --email you@example.test --role admin`, sign in, and choose **Settings → Network admin → Load test videos**. This mode is rejected in production. Demo metadata and video are samples, not real MIXXTANK programming.
 
 ## Implemented

@@ -23,3 +23,18 @@
 .bb-preview-qr small{color:#aeb8bc}
 .bb-editor .btn{min-height:44px}
 @media(max-width:600px){.bb-templates{grid-template-columns:1fr}.bb-templates button{min-height:0;padding:15px}.bb-templates span{display:block}.bb-templates strong{font-size:14px}.bb-templates small{font-size:10px;letter-spacing:0}.bb-toolbar{flex-wrap:wrap}.bb-editor .btn{white-space:normal}.bb-preview-ad h3{font-size:24px}.bb-short p{font-size:18px}}
+/* A Map invitation uses the same published destination across video layouts. */
+.bb-map-link small{display:block;margin-top:8px;color:var(--muted);font-size:12px;line-height:1.5;overflow-wrap:anywhere}
+[data-bb-open-link]{margin:-4px 0 18px}
+[data-bb-open-link][hidden],[data-bb-published-link][hidden]{display:none}
+.bb-layout-copy{margin-top:12px;line-height:1.6}
+.bb-workspace+.bb-start{margin-top:28px}
+.bb-tv.map-preview{position:relative;display:flex;justify-content:flex-end;align-items:flex-end;padding:94px 14px 14px;min-height:320px;isolation:isolate}
+.bb-tv.map-preview .bb-short{position:absolute;inset:0;z-index:-1;border:0;padding:22px;justify-content:flex-start;gap:14px;background:#22282c}
+.bb-tv.map-preview .bb-short p{font-size:18px;margin:0}
+.bb-tv.map-preview .bb-preview-ad{width:78%;max-width:310px;padding:16px;background:#11191ff2;border:1px solid #53605f;border-radius:9px}
+.bb-tv.map-preview .bb-preview-ad h3{font-size:18px;margin:8px 0;line-height:1.2}
+.bb-tv.map-preview .bb-preview-ad>p{font-size:11px;line-height:1.5}
+.bb-tv.map-preview .bb-preview-qr{margin-top:12px}
+.bb-tv.map-preview .bb-preview-qr small{font-size:8px}
+@media(max-width:600px){.bb-tv.map-preview{padding:94px 10px 10px}.bb-tv.map-preview .bb-preview-ad{width:88%;padding:13px}.bb-tv.map-preview .bb-short{padding:18px}.bb-tv.map-preview .bb-preview-ad h3{font-size:17px}}

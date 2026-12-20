@@ -11,3 +11,15 @@
 .billboard-qr-box strong{font-weight:650}
 .billboard-qr-box span{color:#aeb8bc}
 @media(orientation:portrait){.player-billboard{background:#151719f2}}
+/* One Map invitation over landscape programming; the film keeps its full frame. */
+.has-map-experience>#qr-box,.has-map-experience>#promo{display:none}
+.player-billboard.map-experience{inset:auto 2vw 5vh auto;width:min(520px,44vw);padding:22px;display:grid;grid-template-columns:minmax(0,1fr) clamp(118px,10vw,160px);gap:10px 22px;border:1px solid #ffffff24;border-radius:14px;box-shadow:0 8px 35px #0005;max-height:52vh}
+.map-experience .billboard-label{grid-column:1;font-size:clamp(12px,1vw,18px);letter-spacing:.05em}
+.map-experience h2{grid-column:1;font-size:clamp(20px,1.7vw,32px);line-height:1.15;letter-spacing:-.02em;margin:0}
+.map-experience>p{grid-column:1;font-size:clamp(14px,1.05vw,20px);line-height:1.4;margin:0}
+.map-experience .billboard-qr-box{grid-column:2;grid-row:1/4;display:block;align-self:center;margin:0;max-width:none}
+.map-experience .billboard-qr-box img{display:block;width:100%;max-width:160px}
+.map-experience .billboard-qr-box strong{font-size:clamp(12px,.9vw,16px);line-height:1.25;margin-top:9px}
+.map-experience .billboard-qr-box span{display:block;font-size:clamp(11px,.75vw,14px);margin-top:4px}
+@media(max-width:650px),(orientation:portrait){.player-billboard.map-experience{left:16px;right:16px;bottom:5vh;top:auto;width:auto;max-height:47vh;padding:16px;grid-template-columns:minmax(0,1fr) 112px;gap:7px 14px}.map-experience h2{font-size:20px}.map-experience>p{font-size:13px}.map-experience .billboard-qr-box img{width:112px}.map-experience .billboard-qr-box strong{font-size:12px}.map-experience .billboard-qr-box span{font-size:11px}}
+@media(orientation:landscape) and (max-height:500px){.player-billboard.map-experience{max-height:calc(100vh - 70px);padding:14px;grid-template-columns:minmax(0,1fr) 96px;gap:6px 12px}.map-experience h2,.map-experience>p{display:-webkit-box;-webkit-box-orient:vertical;overflow:hidden}.map-experience h2{font-size:18px;-webkit-line-clamp:2}.map-experience>p{font-size:12px;-webkit-line-clamp:3}.map-experience .billboard-label{font-size:11px}.map-experience .billboard-qr-box img{width:96px}.map-experience .billboard-qr-box strong{font-size:11px;margin-top:6px}.map-experience .billboard-qr-box span{display:none}}

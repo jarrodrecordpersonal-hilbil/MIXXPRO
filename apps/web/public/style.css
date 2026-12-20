@@ -77,3 +77,6 @@ input:not([type=checkbox],[type=radio],[type=color]),select,textarea{background:
  .console-program,.console-monitor{scroll-margin-bottom:150px}
  .sidebar .navigation button{min-height:44px}
 }
+.console-ecosystem{border-top:1px solid #e1e6ea;margin-top:24px;padding-top:22px}
+.console-ecosystem h3{font-size:16px;margin:0 0 8px}
+.console-ecosystem .actions{margin-top:14px}

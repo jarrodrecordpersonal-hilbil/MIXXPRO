@@ -26,6 +26,18 @@ export function destination(value,text){
  if(url.protocol!=='https:'||url.username||url.password)fail(400,'Use an HTTPS destination without a username or password.');
  return url.href;
 }
+/** Recognize an explicit Map route without looking up or asserting its target. */
+export function mapExperience(value){
+ if(typeof value!=='string'||!value)return null;
+ let url;try{url=new URL(value);}catch{return null;}
+ if(url.protocol!=='https:'||!['mixxmap.com','www.mixxmap.com'].includes(url.hostname)||url.port||url.username||url.password||url.pathname!=='/')return null;
+ const route=new URLSearchParams(url.hash.slice(1));
+ const targets=['place','challenge'].filter(key=>route.has(key));
+ const identifier=value=>typeof value==='string'&&/^[A-Za-z0-9_-]{1,160}$/.test(value);
+ if(route.getAll('area').length!==1||!identifier(route.get('area'))||targets.length!==1)return null;
+ const target=targets[0];if(route.getAll(target).length!==1||!identifier(route.get(target)))return null;
+ return target==='place'?{type:'map-venue',label:'Explore on MIXX MAP'}:{type:'map-challenge',label:'Open challenge in MIXX MAP'};
+}
 export function billboardView(db,row,timeZone,stamp){
  const p=row.promotion_id?db.get('SELECT active,starts_at,ends_at FROM promotions WHERE id=? AND venue_id=?',row.promotion_id,row.venue_id):null;
  const published=row.published_json?JSON.parse(row.published_json):null;
@@ -39,5 +51,5 @@ export function billboardFor(db,tv,settings,stamp){
  eligible.sort((a,b)=>Number(!!b.published.groupName)-Number(!!a.published.groupName));
  const selected=eligible[0];if(!selected)return null;
  const {row,published}=selected;
- return {id:row.id,revision:row.published_revision,title:row.live_title,description:row.live_description,startsAt:row.live_start,endsAt:row.live_end,expiresAt:Math.min(row.live_end,stamp+15000),qrCode:settings.showQr!==false&&published.qrUrl?row.qr_code:null};
+ return {id:row.id,revision:row.published_revision,title:row.live_title,description:row.live_description,startsAt:row.live_start,endsAt:row.live_end,expiresAt:Math.min(row.live_end,stamp+15000),qrCode:settings.showQr!==false&&published.qrUrl?row.qr_code:null,experience:mapExperience(published.qrUrl)};
 }
