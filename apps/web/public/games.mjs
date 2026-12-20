@@ -39,7 +39,7 @@ function renderContinuation(){
  const continuation=continuationForGuest(state,{connected,now:clock(),venueCode,tvId}),key=continuation?JSON.stringify(continuation):'';
  if(key!==continuationKey){
   continuationKey=key;
-  continuationPanel.innerHTML=continuation?`<p class="eyebrow">OPTIONAL NEXT STOP</p><h2>Keep exploring</h2><p class="muted">${h(continuation.headline|| (continuation.type==='map-venue'?'Explore the venue’s details.':'Explore the local challenge.'))}</p><a class="secondary" data-keep-exploring href="${h(continuation.url)}" target="_blank" rel="noopener noreferrer">Explore on MIXX Map <span aria-hidden="true">↗</span></a><p class="fine">${continuation.type==='map-venue'?'Venue':'Challenge'} details open in a new tab. Your game and results stay here.</p>`:'';
+  continuationPanel.innerHTML=continuation?`<p class="eyebrow">OPTIONAL NEXT STOP</p><h2>Keep exploring</h2><p class="muted">${h(continuation.headline|| (continuation.type==='map-venue'?'Explore the venue’s details.':'Explore the local challenge.'))}</p><a class="secondary" data-keep-exploring href="${h(continuation.url)}" target="_blank" rel="noopener noreferrer">Explore on MIXX Map <span aria-hidden="true">↗</span></a>${continuation.description?`<p class="muted" data-continuation-description>${h(continuation.description)}</p>`:''}<p class="fine">${continuation.type==='map-venue'?'Venue':'Challenge'} details open in a new tab. Your game and results stay here.</p>`:'';
  }
  continuationPanel.classList.toggle('hidden',!continuation);
 }

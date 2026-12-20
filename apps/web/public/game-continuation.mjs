@@ -7,5 +7,5 @@ export function continuationForGuest(data,{connected=false,now=Date.now(),venueC
  if(event.status!=='final'&&!['lobby','results','complete'].includes(event.phase))return null;
  if(!Number.isFinite(continuation.expiresAt)||continuation.expiresAt<=now)return null;
  if(!normalizeMapDestination(continuation.url)||mapExperience(continuation.url)?.type!==continuation.type)return null;
- return {url:continuation.url,headline:String(continuation.headline||''),type:continuation.type};
+ return {url:continuation.url,headline:String(continuation.headline||''),description:String(continuation.description||''),type:continuation.type};
 }

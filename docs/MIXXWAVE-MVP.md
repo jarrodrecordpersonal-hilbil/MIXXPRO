@@ -59,6 +59,8 @@ An event QR carries the public venue and screen context. During the guest’s wa
 
 The continuation opens the exact public Map link. It does not transfer an event identity, automatically join a Map challenge, save a visit, or create a purchase record. Existing event picks, scores, guest sessions and optional account tools remain intact.
 
+The phone card includes the invitation's published message as well as its headline. The complete message appears after the action so guests can open the destination immediately on compact phones. Draft edits do not change the public message; publishing a replacement does. Withdrawing or expiring the invitation removes its message together with the rest of the continuation.
+
 ### Record
 
 Choose **Screen activity** beside the selected screen. The link carries the venue and screen so an administrator lands on that selected venue rather than the whole network. The reporting server still checks access.
@@ -105,5 +107,7 @@ This scope follows the owner's December 20, 2026 instruction to make MIXXWAVE wo
 The existing content QR at `/r/<code>` opens a public **Keep exploring** page. A valid QR offers **Browse MIXX Map** even before a venue connects a shop. The browse destination opens the public Map in the same tab; it does not require an operator sign-in, shopping consent, or a new ChatGPT browser panel. The saved venue name remains visible as context, including test venue names. Practice experiences retain their Map-side labels.
 
 When a content QR identifies an eligible screen with a published Map invitation, the page offers that exact venue or challenge instead. It reuses the existing publication selection, screen settings and seat checks; a venue-only QR never guesses which screen's invitation to use. The client refreshes this public projection and falls back to general browsing when an exact destination lease expires. Missing or expired QR codes keep their existing unavailable response.
+
+Exact invitations display a **LOCAL CHALLENGE** or **EXPLORE THIS VENUE** label, the published headline, and the published message. The main button precedes the message so the action remains reachable on compact phones. Fallback clears the exact invitation's label and copy. A failed or timed-out lookup hides the unavailable destination and offers **Try again**, which reloads the public lookup without reloading the page; success moves keyboard focus to the Map button. Background refreshes never take focus. This changes neither private console authentication nor the separate shop consent flow.
 
 Opening this page or following its Map link does not write a commerce scan, purchase, visit, challenge enrollment, or shared identity. A configured shop retains its separate age/attribution consent flow. This gives the current pilot QR a working consumer next step without publishing a new venue offer or changing the TV's programming.

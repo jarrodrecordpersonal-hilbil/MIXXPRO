@@ -89,9 +89,13 @@ input:not([type=checkbox],[type=radio],[type=color]),select,textarea{background:
 .public-discovery .public-venue{font-size:13px;margin-bottom:12px;overflow-wrap:anywhere}
 .public-discovery h1{margin-bottom:14px}
 .public-discovery #intro{font-size:16px;line-height:1.6}
-.public-discovery #discovery-headline{font-size:18px;margin-top:20px;overflow-wrap:anywhere}
+.public-discovery #discovery-mode{margin:18px 0 8px;font-size:11px;letter-spacing:1px;overflow-wrap:anywhere}
+.public-discovery #discovery-headline{font-size:18px;margin-top:8px;overflow-wrap:anywhere}
 .public-discovery #discovery-link{min-height:50px;font-size:16px;line-height:1.4;white-space:normal;text-align:center}
+.public-discovery #discovery-description{font-size:16px;line-height:1.55;margin-top:14px;white-space:pre-line;overflow-wrap:anywhere}
 .public-discovery #discovery-note{font-size:13px;line-height:1.6;margin-top:12px}
+.public-discovery #retry-link{min-height:48px;font-size:16px;white-space:normal}
+.public-discovery [hidden]{display:none!important}
 .public-discovery #shop-section{margin-top:26px;padding-top:24px;border-top:1px solid var(--line)}
 .public-discovery #shop-title{margin-bottom:8px}
 .public-discovery #shop-section .check{font-size:14px;line-height:1.6;min-height:44px}

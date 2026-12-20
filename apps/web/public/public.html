@@ -17,8 +17,10 @@
     <h1 id="page-title">Keep exploring.</h1>
     <p id="intro" aria-live="polite">Loading this venue’s experience…</p>
     <section id="discovery-section" aria-label="Explore MIXX Map" hidden>
+      <p id="discovery-mode" class="eyebrow" hidden></p>
       <h2 id="discovery-headline" hidden></h2>
       <a class="btn" id="discovery-link" href="https://mixxmap.com/" referrerpolicy="no-referrer">Browse MIXX Map</a>
+      <p id="discovery-description" hidden></p>
       <p id="discovery-note" class="small"></p>
     </section>
     <section id="shop-section" aria-labelledby="shop-title" hidden>
@@ -32,8 +34,9 @@
       </form>
     </section>
     <p id="error" class="form-error" role="alert"></p>
+    <button id="retry-link" class="btn secondary" type="button" aria-describedby="error" hidden>Try again</button>
   </section>
 </main>
-<script type="module" src="/public.mjs?v=2"></script>
+<script type="module" src="/public.mjs?v=3"></script>
 </body>
 </html>

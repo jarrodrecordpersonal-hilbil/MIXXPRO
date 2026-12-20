@@ -43,31 +43,33 @@ async function fixture(t,{freeTvLimit='5'}={}){
 test('event continuation requires the exact presenting screen and venue and follows only its published invitation',async t=>{
  const {app,request,a,b,event,present,draftBody,draft,publish,guest,state}=await fixture(t);
  let invitation=await publish(await draft());
- await publish(await draft({target:{type:'screen',tvId:'patio'},title:'Patio invitation'}));
- await publish(await draft({target:{type:'screen',tvId:'other'},title:'Other venue invitation'},b),b);
+ await publish(await draft({target:{type:'screen',tvId:'patio'},title:'Patio invitation',description:'Discover the patio experience.'}));
+ await publish(await draft({target:{type:'screen',tvId:'other'},title:'Other venue invitation',description:'Explore the second venue.'},b),b);
  await present(event.id,'Other',b);
  const page=await guest({v:a.code,t:'bar'});
- assert.deepEqual(page.continuation,{url:venueMap,headline:draftBody.title,type:'map-venue',expiresAt:page.continuation.expiresAt});
+ assert.deepEqual(page.continuation,{url:venueMap,headline:draftBody.title,description:draftBody.description,type:'map-venue',expiresAt:page.continuation.expiresAt});
  assert.ok(page.continuation.expiresAt>page.serverTime&&page.continuation.expiresAt<=page.serverTime+15000);
  for(const parameters of [{v:a.code},{t:'bar'},{v:a.code,t:'bar-second'},{v:a.code,t:'patio'},{v:a.code,t:'other'},{v:b.code,t:'bar'},{v:a.code,t:'missing'}]){
   assert.equal((await guest(parameters)).continuation,null,JSON.stringify(parameters));
  }
- assert.equal((await guest({v:b.code,t:'other'})).continuation.headline,'Other venue invitation');
+ const other=await guest({v:b.code,t:'other'});assert.equal(other.continuation.headline,'Other venue invitation');assert.equal(other.continuation.description,'Explore the second venue.');
  assert.equal((await guest([['v',a.code],['t','bar'],['t','patio']])).continuation,null);
  const player=await state();
  assert.equal(new URL(player.game.joinUrl).searchParams.get('t'),'bar');
  assert.equal(new URL(player.game.joinUrl).searchParams.get('v'),a.code);
  assert.equal((await request(player.game.joinQrImage)).status,200);
  assert.equal((await request('/game-qr/'+event.code+'/'+a.code+'.svg?t=patio')).status,404);
- const edited=await request('/api/billboards/'+invitation.id,{...draftBody,title:'Saved next step',qrUrl:challengeMap,expectedRevision:invitation.revision},a.headers);
+ const edited=await request('/api/billboards/'+invitation.id,{...draftBody,title:'Saved next step',description:'Choose a local challenge after the event.',qrUrl:challengeMap,expectedRevision:invitation.revision},a.headers);
  assert.equal(edited.status,200);invitation=edited.body.billboard;
- assert.equal((await guest({v:a.code,t:'bar'})).continuation.url,venueMap,'draft editing leaves the guest destination live until publication');
+ const beforePublish=await guest({v:a.code,t:'bar'});assert.equal(beforePublish.continuation.url,venueMap,'draft editing leaves the guest destination live until publication');
+ assert.equal(beforePublish.continuation.headline,draftBody.title);assert.equal(beforePublish.continuation.description,draftBody.description,'draft message edits stay private until publication');
  invitation=await publish(invitation);
- assert.equal((await guest({v:a.code,t:'bar'})).continuation.type,'map-challenge');
- assert.equal((await guest({v:a.code,t:'bar'})).continuation.url,challengeMap);
+ const published=await guest({v:a.code,t:'bar'});assert.equal(published.continuation.type,'map-challenge');assert.equal(published.continuation.url,challengeMap);
+ assert.equal(published.continuation.headline,'Saved next step');assert.equal(published.continuation.description,'Choose a local challenge after the event.');
  assert.equal((await request('/api/games/'+event.id+'/phase',{phase:'complete',expectedRevision:0},a.headers)).status,200);
  assert.equal((await state()).game,null);
- assert.equal((await guest({v:a.code,t:'bar'})).continuation.url,challengeMap,'a completed event retains its explicit presenting-screen context');
+ const completed=await guest({v:a.code,t:'bar'});assert.equal(completed.continuation.url,challengeMap,'a completed event retains its explicit presenting-screen context');
+ assert.equal(completed.continuation.description,'Choose a local challenge after the event.');
  assert.equal((await request('/api/games/'+event.id+'/stop-presenting',{groupName:'Bar'},a.headers)).status,200);
  assert.equal((await guest({v:a.code,t:'bar'})).continuation,null);
  for(const table of ['game_participants','scans','orders','events','ledger'])assert.equal(app.db.get('SELECT COUNT(*) n FROM '+table).n,0,'public link reads do not fabricate '+table);

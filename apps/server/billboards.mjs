@@ -67,5 +67,5 @@ export function mapContinuationFor(db,tv,settings,stamp){
  if(settings.showQr===false)return null;
  const selected=selectedPublication(db,tv,settings,stamp);if(!selected)return null;
  const experience=mapExperience(selected.published.qrUrl);if(!experience)return null;
- return {url:selected.published.qrUrl,headline:selected.row.live_title,type:experience.type,expiresAt:Math.min(selected.row.live_end,stamp+15000)};
+ return {url:selected.published.qrUrl,headline:selected.row.live_title,description:selected.row.live_description,type:experience.type,expiresAt:Math.min(selected.row.live_end,stamp+15000)};
 }

@@ -4,12 +4,20 @@ import {continuationForGuest} from '../apps/web/public/game-continuation.mjs';
 
 const now=1766102400000;
 const options={connected:true,now,venueCode:'venue-code',tvId:'actual-screen'};
-const data={event:{status:'open',phase:'lobby'},venue:{id:'venue-a',name:'Venue A'},participant:null,predictions:[],continuation:{url:'https://mixxmap.com/?source=VenueCase#area=AreaCase&place=PlaceCase',headline:'Explore our venue',type:'map-venue',expiresAt:now+15000}};
+const data={event:{status:'open',phase:'lobby'},venue:{id:'venue-a',name:'Venue A'},participant:null,predictions:[],continuation:{url:'https://mixxmap.com/?source=VenueCase#area=AreaCase&place=PlaceCase',headline:'Explore our venue',description:'Enjoy the venue’s story & choose your next stop.',type:'map-venue',expiresAt:now+15000}};
 
 test('an anonymous guest can follow the exact published Map destination while waiting',()=>{
  const before=structuredClone(data),next=continuationForGuest(data,options);
- assert.deepEqual(next,{url:data.continuation.url,headline:'Explore our venue',type:'map-venue'});
+ assert.deepEqual(next,{url:data.continuation.url,headline:'Explore our venue',description:data.continuation.description,type:'map-venue'});
  assert.deepEqual(data,before,'reading a continuation does not create or modify a player');
+});
+
+test('an invitation without an optional message remains available without inventing description text',()=>{
+ const legacy={...data.continuation};delete legacy.description;
+ for(const continuation of [legacy,{...legacy,description:''},{...legacy,description:null}]){
+  const next=continuationForGuest({...data,continuation},options);
+  assert.equal(next.url,data.continuation.url);assert.equal(next.description,'');
+ }
 });
 
 test('continuations appear only in the lobby or results states, never during live predictions or judging',()=>{
@@ -44,5 +52,5 @@ test('the optional link leaves joined players, saved predictions and results int
  const before=structuredClone(joined),next=continuationForGuest(joined,options);
  assert.equal(next.url,data.continuation.url,'no player, account or pick information is attached to Map');
  assert.deepEqual(joined,before);
- assert.deepEqual(Object.keys(next).sort(),['headline','type','url']);
+ assert.deepEqual(Object.keys(next).sort(),['description','headline','type','url']);
 });

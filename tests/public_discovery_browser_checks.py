@@ -101,6 +101,9 @@ def public_discovery_checks(browser, owner, base, headers, database,
         expect(page.locator('#discovery-section')).to_be_visible()
         expect(page.locator('#discovery-link')).to_have_text(BROWSE['label'])
         expect(page.locator('#discovery-link')).to_have_attribute('href', BROWSE['url'])
+        for selector in ['#discovery-headline', '#discovery-description', '#discovery-mode']:
+            expect(page.locator(selector)).to_be_hidden()
+            expect(page.locator(selector)).to_have_text('')
         assert page.locator('#discovery-link').evaluate('(el)=>el.tagName') == 'A'
         assert page.locator('#discovery-link').get_attribute('target') in (None, '', '_self')
 
@@ -126,16 +129,38 @@ def public_discovery_checks(browser, owner, base, headers, database,
 
         # A controlled failed lookup keeps CTAs closed; restoring the real
         # endpoint recovers without manually holding or reusing Route objects.
-        fail_lookup = lambda route: route.abort('failed')
+        failed_lookups = []
+        def fail_lookup(route):
+            failed_lookups.append(route.request.url)
+            route.abort('failed')
         page.route(api_url, fail_lookup)
         page.goto(public_url)
         expect(page.locator('#error')).not_to_have_text('')
         expect(page.locator('#discovery-section')).to_be_hidden()
         expect(page.locator('#consent')).to_be_hidden()
+        expect(page.locator('#retry-link')).to_have_text('Try again')
+        expect(page.locator('#retry-link')).to_be_enabled()
+        assert_tappable(page.locator('#retry-link'))
+        document_origin = page.evaluate('performance.timeOrigin')
+        attempts_before_wait = len(failed_lookups)
+        assert attempts_before_wait > 0
+        # Leave the failure active across a normal polling interval. Once the
+        # page offers manual recovery, background polling must not take it away.
+        page.wait_for_timeout(10500)
+        expect(page.locator('#retry-link')).to_be_visible()
+        expect(page.locator('#retry-link')).to_be_enabled()
+        assert len(failed_lookups) == attempts_before_wait
         assert not scan_requests and scan_count() == before
         page.unroute(api_url, fail_lookup)
-        page.reload()
+        with page.expect_response(lambda r: r.url == api_url and r.request.method == 'GET'):
+            page.locator('#retry-link').tap()
         expect(page.locator('#discovery-link')).to_be_visible()
+        expect(page.locator('#error')).to_have_text('')
+        expect(page.locator('#retry-link')).to_be_hidden()
+        expect(page.locator('#discovery-link')).to_be_focused()
+        assert page.evaluate('performance.timeOrigin') == document_origin
+        assert not scan_requests and scan_count() == before
+        passed('A failed public lookup recovers through Try again in the same document without a scan write')
 
         for width, height in [(320, 568), (390, 844), (430, 932)]:
             page.set_viewport_size({'width': width, 'height': height})
@@ -211,6 +236,7 @@ def public_discovery_checks(browser, owner, base, headers, database,
             'type': 'map-venue',
             'url': 'https://mixxmap.com/#area=fixture-area&place=fixture-venue',
             'headline': 'Rendered fixture: exact venue invitation',
+            'description': 'Rendered fixture: a sample pairing and local challenge. <em>Practice only.</em>',
             'label': 'Explore this venue on MIXX Map',
             'expiresAt': int(time.time() * 1000) + 5000,
         }
@@ -222,16 +248,17 @@ def public_discovery_checks(browser, owner, base, headers, database,
         page.goto(base + '/r/' + lease_code)
         expect(page.locator('#discovery-link')).to_have_attribute('href', leased['url'])
         expect(page.locator('#discovery-headline')).to_have_text(leased['headline'])
+        expect(page.locator('#discovery-description')).to_have_text(leased['description'])
+        expect(page.locator('#discovery-mode')).to_have_text('EXPLORE THIS VENUE')
+        assert page.locator('#discovery-description em').count() == 0
         expect(page.locator('#consent')).to_be_hidden()
         page.screenshot(path=str(out / 'public-discovery-lease-render-fixture.png'), full_page=True)
         expect(page.locator('#discovery-link')).to_have_attribute(
             'href', BROWSE['url'], timeout=9000,
         )
         assert_browse()
-        if page.locator('#discovery-headline').is_visible():
-            expect(page.locator('#discovery-headline')).not_to_have_text(leased['headline'])
         assert not scan_requests and scan_count() == before
-        passed('Rendered contract fixture: an exact Map invitation expires back to generic browsing without a scan write')
+        passed('Rendered contract fixture: expiry clears the exact invitation headline, description and mode back to generic browsing without a scan write')
 
         shop_code = 'pd-shop-render-fixture'
         guest.route(
