@@ -1,4 +1,5 @@
 import {readFileSync} from 'node:fs';
+import {mapContinuationFor} from '../billboards.mjs';
 const MIXXWAVE_LOGO=readFileSync(new URL('../../web/public/mixxwave-logo.svg',import.meta.url),'utf8');
 /** Public API routes. Authorization remains inside every scoped operation. */
 export async function publicRoutes(context){
@@ -7,9 +8,18 @@ export async function publicRoutes(context){
         res.writeHead(200,{'Content-Type':'image/svg+xml; charset=utf-8','Cache-Control':'public, max-age=86400'});return res.end(MIXXWAVE_LOGO);
       }
       if(method==='GET'&&path.startsWith('/api/public/link/')){
-        const code=path.split('/').at(-1),link=db.get('SELECT * FROM qr_links WHERE code=? AND expires_at>?',code,now()),v=link?getVenue(link.venue_id):db.get('SELECT * FROM venues WHERE qr_code=?',code);
+        const stamp=now(),code=path.split('/').at(-1),link=db.get('SELECT * FROM qr_links WHERE code=? AND expires_at>?',code,stamp),v=link?getVenue(link.venue_id):db.get('SELECT * FROM venues WHERE qr_code=?',code);
         if(!v)fail(404,'This QR link has expired or does not exist.');
-        return json(res,200,{venueName:v.name,shopReady:!!config.COMMERCE_URL,requiresAdultConfirmation:true});
+        let discovery={type:'map-browse',url:'https://mixxmap.com/',label:'Browse MIXX Map'};
+        if(link?.tv_id){
+          const tv=db.get('SELECT * FROM tvs WHERE id=? AND venue_id=? AND revoked=0',link.tv_id,v.id);
+          const allowed=tv&&tvRows(v.id).slice(0,v.plan==='free'?config.FREE_TV_LIMIT:v.seats).some(row=>row.id===tv.id);
+          if(allowed){
+            const invitation=mapContinuationFor(db,tv,effective(tv,v),stamp);
+            if(invitation)discovery={...invitation,expiresAt:Math.min(invitation.expiresAt,link.expires_at),label:invitation.type==='map-challenge'?'Open this challenge on MIXX Map':'Explore this venue on MIXX Map'};
+          }
+        }
+        return json(res,200,{venueName:v.name,shopReady:!!config.COMMERCE_URL,requiresAdultConfirmation:true,serverTime:stamp,discovery});
       }
       if(method==='POST'&&path==='/api/public/scans'){
         rateLimit(db,`scan:${ip}`,60,60000);

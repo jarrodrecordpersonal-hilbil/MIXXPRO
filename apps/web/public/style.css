@@ -80,3 +80,20 @@ input:not([type=checkbox],[type=radio],[type=color]),select,textarea{background:
 .console-ecosystem{border-top:1px solid #e1e6ea;margin-top:24px;padding-top:22px}
 .console-ecosystem h3{font-size:16px;margin:0 0 8px}
 .console-ecosystem .actions{margin-top:14px}
+
+/* Public QR discovery stays usable before a venue connects a shop. */
+.public-page{margin:0 auto;padding:28px 18px calc(28px + env(safe-area-inset-bottom));max-width:530px}
+.public-page .wordmark{color:var(--text);margin-bottom:22px;padding:0;gap:8px}
+.public-page .wordmark span{color:var(--text)}
+.public-page .public-discovery{padding:28px}
+.public-discovery .public-venue{font-size:13px;margin-bottom:12px;overflow-wrap:anywhere}
+.public-discovery h1{margin-bottom:14px}
+.public-discovery #intro{font-size:16px;line-height:1.6}
+.public-discovery #discovery-headline{font-size:18px;margin-top:20px;overflow-wrap:anywhere}
+.public-discovery #discovery-link{min-height:50px;font-size:16px;line-height:1.4;white-space:normal;text-align:center}
+.public-discovery #discovery-note{font-size:13px;line-height:1.6;margin-top:12px}
+.public-discovery #shop-section{margin-top:26px;padding-top:24px;border-top:1px solid var(--line)}
+.public-discovery #shop-title{margin-bottom:8px}
+.public-discovery #shop-section .check{font-size:14px;line-height:1.6;min-height:44px}
+.public-discovery .form-error{margin-top:14px;overflow-wrap:anywhere}
+@media(max-width:360px){.public-page{padding:18px 12px calc(18px + env(safe-area-inset-bottom))}.public-page .public-discovery{padding:22px}.public-page .wordmark{margin-bottom:18px}}

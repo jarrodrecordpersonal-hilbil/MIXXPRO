@@ -99,3 +99,11 @@ Shared consumer account migration, PASS wallet/payment features, passive arrival
 ## Source decisions
 
 This scope follows the owner's December 20, 2026 instruction to make MIXXWAVE work inside the developing ecosystem with the smallest useful MVP. It aligns with the current `MIXX_72_Hour_Execution_Brief_2026-12-19.md`, `MIXX_Revenue_and_Launch_Plan.pdf`, `MIXX_Campaigns_Product_Brief_2026-12-18.md`, and `MIXXWAVE_Arrival_POS_Integration_Plan_2026-12-18.md`. The 72-hour brief explicitly permits manual references while preserving the distinction between a handoff and an automated integration.
+
+## Standard content QR: a useful public next step
+
+The existing content QR at `/r/<code>` opens a public **Keep exploring** page. A valid QR offers **Browse MIXX Map** even before a venue connects a shop. The browse destination opens the public Map in the same tab; it does not require an operator sign-in, shopping consent, or a new ChatGPT browser panel. The saved venue name remains visible as context, including test venue names. Practice experiences retain their Map-side labels.
+
+When a content QR identifies an eligible screen with a published Map invitation, the page offers that exact venue or challenge instead. It reuses the existing publication selection, screen settings and seat checks; a venue-only QR never guesses which screen's invitation to use. The client refreshes this public projection and falls back to general browsing when an exact destination lease expires. Missing or expired QR codes keep their existing unavailable response.
+
+Opening this page or following its Map link does not write a commerce scan, purchase, visit, challenge enrollment, or shared identity. A configured shop retains its separate age/attribution consent flow. This gives the current pilot QR a working consumer next step without publishing a new venue offer or changing the TV's programming.

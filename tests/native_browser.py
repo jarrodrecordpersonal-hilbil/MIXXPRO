@@ -19,6 +19,7 @@ from game_browser_checks import game_checks
 from game_account_browser_checks import account_game_checks
 from billboard_browser_checks import billboard_checks
 from invitation_browser_checks import commerce_invitation_checks
+from public_discovery_browser_checks import public_discovery_checks
 
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / 'artifacts'
@@ -281,6 +282,9 @@ with tempfile.TemporaryDirectory(prefix='mixxpro-native-') as temp:
                     # whose acknowledgment was lost on the network.
                     tvs = owner.request.get(BASE + '/api/venue', headers=headers).json()['tvs']
                     main_tv_id = next(tv['id'] for tv in tvs if tv['name'] == 'Main Bar')
+                    public_discovery_checks(
+                        browser, owner, BASE, headers, database, main_tv_id,
+                        OUT, passed, errors)
                     player.evaluate("""() => {
                         const realFetch=window.fetch.bind(window);
                         let dropped=false;
