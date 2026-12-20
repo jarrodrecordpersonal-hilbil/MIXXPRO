@@ -18,6 +18,7 @@ from curator_browser_checks import curator_checks
 from game_browser_checks import game_checks
 from game_account_browser_checks import account_game_checks
 from billboard_browser_checks import billboard_checks
+from invitation_browser_checks import commerce_invitation_checks
 
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / 'artifacts'
@@ -182,6 +183,7 @@ with tempfile.TemporaryDirectory(prefix='mixxpro-native-') as temp:
                     assert player.locator('.player-sound').count() == 0
                     expect(player.locator('#sound-activate')).to_be_hidden()
                     passed('Normal playback has no persistent sound-control strip')
+                    commerce_invitation_checks(player,OUT,passed,wait)
 
                     # Pair a second real player so remote targeting can prove isolation and group/all behavior.
                     profile2 = directory / 'player-profile-2'
@@ -348,7 +350,7 @@ with tempfile.TemporaryDirectory(prefix='mixxpro-native-') as temp:
                     game_checks(browser,owner,player,BASE,headers,database,OUT,passed,wait,errors,nav)
                     account_game_checks(browser,owner,player,BASE,headers,database,OUT,passed,wait,errors,nav)
 
-                    billboard_checks(owner,page,player,player2,BASE,headers,database,OUT,passed,nav,wait)
+                    billboard_checks(browser,owner,page,player,player2,BASE,headers,database,OUT,passed,nav,wait,errors)
 
                     screen_checks(owner,page,player,BASE,headers,OUT,passed)
                     nav(page, 'home')

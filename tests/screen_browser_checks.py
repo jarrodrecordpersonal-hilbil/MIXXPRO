@@ -205,6 +205,25 @@ def screen_checks(owner, page, player, base, headers, output, passed):
     expect(page.locator('[data-handoff-status]')).to_contain_text('Nothing was sent to MIXX Trade.')
     page.screenshot(path=str(output/'mixx-trade-handoff-desktop.png'),full_page=True)
     passed('The manual Trade download contains the complete scoped playback snapshot, preserves source campaign and demo flags, and marks the operator reference and unmeasured outcomes honestly')
+    page.locator('[data-action="trade-summary"]').click()
+    expect(page.locator('[data-handoff-status]')).to_contain_text(re.compile(r'Summary (copied|is ready)'))
+    summary_box=page.locator('[data-handoff-summary]')
+    expect(summary_box).to_be_visible()
+    expect(summary_box).to_have_attribute('readonly','')
+    summary_text=summary_box.input_value()
+    assert 'PROVISIONAL PLAYBACK EVIDENCE' in summary_text
+    assert f'Player reports: {len(expected_rows):,} records' in summary_text
+    assert f'All {len(expected_rows):,} records included in the JSON export.' in summary_text
+    for key,label in [('demoRecords','demo/sample'),('nonDemoRecords','marked non-demo'),('unknownDemoRecords','unknown')]:
+        assert f'{handoff["summary"][key]:,} {label}' in summary_text
+    assert 'Trade reference (operator-entered, unverified): TRADE-MVP-QA.' in summary_text
+    assert 'Window UTC:' in summary_text and 'end exclusive' in summary_text
+    display_zone=page.evaluate('Intl.DateTimeFormat().resolvedOptions().timeZone')
+    assert f'Display time ({display_zone}):' in summary_text
+    assert 'Main Bar' in summary_text and 'does not verify physical TV display' in summary_text
+    (output/'mixx-trade-summary.txt').write_text(summary_text)
+    page.screenshot(path=str(output/'mixx-trade-summary-desktop.png'),full_page=True)
+    passed('The copyable Trade summary describes the same complete snapshot, demo and unknown source flags, operator reference and UTC/display time without claiming measured viewers or sales')
     page.set_viewport_size({'width':390,'height':844})
     assert page.evaluate('document.documentElement.scrollWidth<=innerWidth')
     page.screenshot(path=str(output/'mixx-measure-mobile.png'),full_page=True)

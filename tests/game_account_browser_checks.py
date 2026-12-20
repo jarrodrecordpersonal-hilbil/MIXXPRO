@@ -1,6 +1,7 @@
 """Disposable account and five-player store roster through real guest/host UIs."""
 import sqlite3
 import time
+from urllib.parse import parse_qs, urlsplit
 from playwright.sync_api import expect
 
 
@@ -32,7 +33,9 @@ def account_game_checks(browser, owner, player, base, headers, database, out, pa
         host.get_by_label('TV group', exact=True).select_option('Bar TVs')
         host.get_by_role('button', name='Show event on TVs', exact=True).click()
         expect(player.locator('#game-name')).to_have_text('The Store Showdown', timeout=12000)
-        venue_code = player.locator('#game-qr').get_attribute('src').split('/')[-1].removesuffix('.svg')
+        qr_url=urlsplit(player.locator('#game-qr').get_attribute('src'))
+        venue_code = qr_url.path.split('/')[-1].removesuffix('.svg')
+        screen_id=parse_qs(qr_url.query)['t'][0]
         players = []
         password = 'browser-player-password-2026'
         for index in range(5):
@@ -40,7 +43,7 @@ def account_game_checks(browser, owner, player, base, headers, database, out, pa
             contexts.append(context)
             page = context.new_page()
             page.on('pageerror', lambda error: errors.append(str(error)))
-            page.goto(base + '/games/ACCOUNTQA?v=' + venue_code)
+            page.goto(base + '/games/ACCOUNTQA?v=' + venue_code+'&t='+screen_id)
             page.get_by_label('Your display name', exact=True).fill('Store Player ' + str(index + 1))
             page.locator('#join-form button[type="submit"]').click()
             expect(page.locator('#play')).to_be_visible()

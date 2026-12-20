@@ -41,6 +41,8 @@ def finish_checks(page, context, base, database, out, passed):
     expect(page.locator('[data-bb-status]')).to_contain_text('Drafts are up to date')
     page.locator('[data-bb-template]').first.click()
     page.locator('[name="title"]').fill('A great pour starts with a great story.')
+    expect(page.locator('[name="target"]')).to_have_value('')
+    page.locator('[name="target"]').select_option('venue')
     expect(page.locator('[data-bb-preview-title]')).to_have_text('A great pour starts with a great story.')
     assert not page.locator('[data-bb-options]').evaluate('(el)=>el.open')
     editor = page.locator('.bb-editor').bounding_box()

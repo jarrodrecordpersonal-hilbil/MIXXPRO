@@ -1,6 +1,8 @@
 """One synthetic Whiskey Draft event, a paired TV and four independent guests."""
 import sqlite3
+from urllib.parse import parse_qs, urlsplit
 from playwright.sync_api import expect
+from invitation_browser_checks import assert_invitation_bounds, assert_qr_quiet_zone
 
 
 def game_checks(browser, owner, player, base, headers, database, out, passed, wait, errors, nav):
@@ -59,9 +61,24 @@ def game_checks(browser, owner, player, base, headers, database, out, passed, wa
         expect(player.locator('#game-qr-box')).to_be_visible()
         wait(player, "document.getElementById('game-qr').complete&&document.getElementById('game-qr').naturalWidth>0")
         qr_path = player.locator('#game-qr').get_attribute('src')
-        assert owner.request.get(base + qr_path).status == 200
-        venue_code = qr_path.split('/')[-1].removesuffix('.svg')
+        qr_response=owner.request.get(base + qr_path)
+        assert qr_response.status == 200
+        assert_qr_quiet_zone(qr_response.text())
+        qr_url=urlsplit(qr_path)
+        venue_code = qr_url.path.split('/')[-1].removesuffix('.svg')
+        screen_id=parse_qs(qr_url.query)['t'][0]
+        expect(player.locator('#game-join')).to_have_text('Play on your phone · Code DRAFT26')
+        assert screen_id not in player.locator('#game-join').inner_text()
+        expect(player.locator('#game-qr-box strong')).to_have_text('Join live event')
+        expect(player.locator('#game-qr-box')).to_contain_text('Open on your phone')
+        original_viewport=player.viewport_size
+        for width,height,minimum in [(1280,720,224),(844,390,170)]:
+            player.set_viewport_size({'width':width,'height':height})
+            assert_invitation_bounds(player,'#game-qr-box','#game-qr',minimum)
+            player.screenshot(path=str(out/f'live-event-invitation-{width}x{height}.png'),full_page=True)
+        player.set_viewport_size(original_viewport)
         player.screenshot(path=str(out / 'bourbon-games-tv-lobby.png'), full_page=True)
+        passed('The live event owns one high-contrast QR with its four-module quiet zone, factual join copy and unclipped bounds at 1280 by 720 and 844 by 390')
         names = ['Home Taylor', 'Venue Morgan', guest_name, 'Home Casey']
         guests = []
         for name in names:
@@ -69,7 +86,7 @@ def game_checks(browser, owner, player, base, headers, database, out, passed, wa
             contexts.append(context)
             page = context.new_page()
             page.on('pageerror', lambda error: errors.append(str(error)))
-            page.goto(base + '/games/DRAFT26' + ('?v=' + venue_code if name == 'Venue Morgan' else ''))
+            page.goto(base + '/games/DRAFT26' + ('?v=' + venue_code+'&t='+screen_id if name == 'Venue Morgan' else ''))
             expect(page.get_by_role('heading', name='Join the tasting')).to_be_visible()
             if name == 'Home Taylor':
                 page.locator('#resume summary').click()

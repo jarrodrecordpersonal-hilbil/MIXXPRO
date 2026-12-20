@@ -22,7 +22,7 @@ test('venue setup counts only its billboards and distinguishes draft, scheduled,
   const state=async who=>(await request('/venue',who)).data.setup.billboards;
   assert.deepEqual(await state(a),{total:0,published:0,scheduled:0});
   const info=(await request('/billboards',a)).data,billboardId=crypto.randomUUID();
-  const draft=await request('/billboards/'+billboardId,a,{title:'A future tasting',description:'A test fixture only.',startsLocal:localTime(Date.now()+86400000,info.timeZone),endsLocal:info.defaults.endsLocal,expectedRevision:0});assert.equal(draft.status,201);
+  const draft=await request('/billboards/'+billboardId,a,{title:'A future tasting',description:'A test fixture only.',target:{type:'venue'},startsLocal:localTime(Date.now()+86400000,info.timeZone),endsLocal:info.defaults.endsLocal,expectedRevision:0});assert.equal(draft.status,201);
   assert.deepEqual(await state(a),{total:1,published:0,scheduled:0});
   const published=await request('/billboards/'+billboardId+'/publish',a,{expectedRevision:draft.data.billboard.revision});assert.equal(published.status,200);
   assert.deepEqual(await state(a),{total:1,published:1,scheduled:1});assert.deepEqual(await state(b),{total:0,published:0,scheduled:0});

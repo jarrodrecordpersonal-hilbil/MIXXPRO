@@ -48,13 +48,14 @@ test('saved bracket and judge picks are private to the participant and follow li
 test('event QR targets the presenting venue, carries no control authority and creates no commerce scan',async t=>{
  const {app,request,staff,venue,event}=await setup(t);
  const state=(await request('/api/player/state',undefined,{Authorization:'Bearer guest-qr-token'})).body;
- assert.equal(state.game.joinUrl,'http://127.0.0.1/games/PROOF26?v=venue-qr-test');
- assert.equal(state.game.joinQrImage,'/game-qr/PROOF26/venue-qr-test.svg');
+ assert.equal(state.game.joinUrl,'http://127.0.0.1/games/PROOF26?v=venue-qr-test&t=guest-qr-tv');
+ assert.equal(state.game.joinQrImage,'/game-qr/PROOF26/venue-qr-test.svg?t=guest-qr-tv');
  const before=app.db.get('SELECT COUNT(*) n FROM qr_links').n;
  const qr=await request(state.game.joinQrImage);assert.equal(qr.status,200);assert.match(qr.headers.get('content-type'),/image\/svg\+xml/);
  // Independent qrcode 8.2 byte-mode, ECC-L, mask-0 reference; 4-module quiet zone.
+ const legacyQr=await request('/game-qr/PROOF26/venue-qr-test.svg');assert.equal(legacyQr.status,200);
  const matrix=Array.from({length:29},()=>Array(29).fill('0'));
- for(const [,x,y] of qr.body.matchAll(/M(\d+),(\d+)h1v1h-1z/g))matrix[Number(y)-4][Number(x)-4]='1';
+ for(const [,x,y] of legacyQr.body.matchAll(/M(\d+),(\d+)h1v1h-1z/g))matrix[Number(y)-4][Number(x)-4]='1';
  assert.equal(createHash('sha256').update(matrix.flat().join('')).digest('hex'),'a6aeac72b9687e23a4402a45738cf18fbc2d4431bf241bb21dbf577124a28781');
  assert.equal(app.db.get('SELECT COUNT(*) n FROM qr_links').n,before);
  assert.equal((await request('/game-qr/PROOF26/not-a-venue.svg')).status,404);

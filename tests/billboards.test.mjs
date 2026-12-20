@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {createApplication,configuration} from '../apps/server/app.mjs';
 import {hash} from '../apps/server/security.mjs';
 import {localTime,scheduleTime,mapExperience} from '../apps/server/billboards.mjs';
+import {normalizeMapDestination} from '../apps/web/shared/map-experience.mjs';
 
 const mapVenueUrl='https://mixxmap.com/#area=fixture-area&place=fixture-place';
 const mapChallengeUrl='https://www.mixxmap.com/#area=fixture-area&challenge=fixture-challenge';
@@ -19,6 +20,15 @@ test('Map experience metadata recognizes explicit venue and challenge fragments 
   'https://mixxmap.com/#area=a&place=two%20words'])assert.equal(mapExperience(value),null,String(value));
 });
 
+test('Map normalization changes known hexadecimal route IDs without changing case-sensitive URL values',()=>{
+ const upper='https://mixxmap.com/?clientToken=AbC%2BDeF#area=10270CBC-6186-54BC-A225-6C98C6653404&place=curated_8FA64EF9-FDC4-5464-A5DE-02AF912FD753&note=Keep%2BCase';
+ assert.equal(normalizeMapDestination(upper),'https://mixxmap.com/?clientToken=AbC%2BDeF#area=10270cbc-6186-54bc-a225-6c98c6653404&place=curated_8fa64ef9-fdc4-5464-a5de-02af912fd753&note=Keep%2BCase');
+ assert.equal(normalizeMapDestination('https://www.mixxmap.com/#area=District-A&challenge=F480C88B-06F7-543E-B081-2CC06A2E8E4C'),'https://www.mixxmap.com/#area=District-A&challenge=f480c88b-06f7-543e-b081-2cc06a2e8e4c');
+ const sensitive='https://mixxmap.com/?Campaign=SummerABC#area=AreaCase&place=PlaceCase&source=ShareABC';
+ assert.equal(normalizeMapDestination(sensitive),sensitive);
+ assert.equal(normalizeMapDestination('https://example.test/#area=AreaCase&place=PlaceCase'),null);
+});
+
 async function fixture(t){
  const app=createApplication({config:configuration({NODE_ENV:'test',DB_PATH:':memory:',DEMO_MODE:'true',SIGNUPS_ENABLED:'true',APP_ORIGIN:'http://127.0.0.1',APP_SECRET:'billboard-disposable-fixture-secret-2026'})});
  await new Promise(r=>app.server.listen(0,'127.0.0.1',r));t.after(()=>app.close());const base='http://127.0.0.1:'+app.server.address().port;
@@ -29,9 +39,9 @@ async function fixture(t){
  async function signup(email){const r=await request('/api/auth/signup',{name:'Owner',venueName:email,email,password:'billboard-fixture-password',timezone:'America/Chicago',type:'other'});assert.equal(r.status,201);const s=(await request('/api/session',undefined,{Cookie:r.cookie})).body;return {user:s.user.id,venue:s.venues[0].id,headers:{Cookie:r.cookie,'X-CSRF-Token':s.csrf,'X-Venue-Id':s.venues[0].id}};}
  const a=await signup('a@example.test'),b=await signup('b@example.test');
  for(const [id,venue,group] of [['bar',a.venue,'Bar'],['patio',a.venue,'Patio'],['other',b.venue,'Other']])app.db.run('INSERT INTO tvs(id,venue_id,name,group_name,token_hash,created_at) VALUES(?,?,?,?,?,?)',id,venue,id,group,hash('billboard-'+id),Date.now());
- const body={title:'A new discovery',description:'Ask our team for the story.',qrUrl:'https://example.test/event?detail='+('x'.repeat(200)),templateId:'tasting',groupName:'Bar',startsLocal:localTime(Date.now()-60000,'America/Chicago'),endsLocal:localTime(Date.now()+86400000,'America/Chicago'),expectedRevision:0};
+ const body={title:'A new discovery',description:'Ask our team for the story.',qrUrl:'https://example.test/event?detail='+('x'.repeat(200)),templateId:'tasting',target:{type:'group',groupName:'Bar'},startsLocal:localTime(Date.now()-60000,'America/Chicago'),endsLocal:localTime(Date.now()+86400000,'America/Chicago'),expectedRevision:0};
  const create=async(extra={},owner=a)=>{const id=crypto.randomUUID(),r=await request('/api/billboards/'+id,{...body,...extra},owner.headers);assert.equal(r.status,201,JSON.stringify(r.body));return r.body.billboard;};
- const publish=async(row,owner=a)=>{const r=await request('/api/billboards/'+row.id+'/publish',{expectedRevision:row.revision},owner.headers);assert.equal(r.status,200,JSON.stringify(r.body));return r.body.billboard;};
+ const publish=async(row,owner=a)=>{const r=await request('/api/billboards/'+row.id+'/publish',{expectedRevision:row.revision,...(mapExperience(row.qrUrl)?{destinationReviewed:true,reviewedQrUrl:row.qrUrl}:{})},owner.headers);assert.equal(r.status,200,JSON.stringify(r.body));return r.body.billboard;};
  const state=async(id='bar')=>{const r=await request('/api/player/state',undefined,{Authorization:'Bearer billboard-'+id});assert.equal(r.status,200);return r.body;};
  return {app,request,a,b,body,create,publish,state,base};
 }
@@ -79,12 +89,98 @@ test('player Map metadata and short QR redirects follow the published snapshot t
  for(const table of ['scans','events','orders','ledger'])assert.equal(app.db.get('SELECT COUNT(*) n FROM '+table).n,0,'Map link reads do not fabricate '+table);
 });
 
+test('screen targets remain exact within a group and draft target changes do not retarget a publication',async t=>{
+ const {app,request,a,body,create,publish,state}=await fixture(t);
+ app.db.run('INSERT INTO tvs(id,venue_id,name,group_name,token_hash,created_at) VALUES(?,?,?,?,?,?)','bar-side',a.venue,'Other Bar TV','Bar',hash('billboard-bar-side'),Date.now());
+ const choices=(await request('/api/billboards',undefined,a.headers)).body;
+ assert.deepEqual(choices.screens.map(s=>s.id).sort(),['bar','bar-side','patio']);
+ assert.ok(choices.screens.every(s=>typeof s.name==='string'&&typeof s.groupName==='string'));
+ await publish(await create({title:'Venue invitation',target:{type:'venue'}}));
+ await publish(await create({title:'Group invitation'}));
+ let row=await publish(await create({title:'One screen invitation',target:{type:'screen',tvId:'bar'},qrUrl:mapVenueUrl}));
+ assert.deepEqual(row.target,{type:'screen',tvId:'bar'});assert.deepEqual(row.published.target,row.target);
+ assert.equal((await state()).billboard.title,'One screen invitation');
+ assert.equal((await state('bar-side')).billboard.title,'Group invitation');
+ assert.equal((await state('patio')).billboard.title,'Venue invitation');
+ assert.equal((await state('other')).billboard,null);
+ app.db.run("UPDATE tvs SET group_name='Moved' WHERE id='bar'");
+ assert.equal((await state()).billboard.title,'One screen invitation','a screen invitation follows the actual TV, not its group name');
+ app.db.run("UPDATE tvs SET group_name='Bar' WHERE id='bar'");
+ const code=app.db.get('SELECT qr_code FROM venue_billboards WHERE id=?',row.id).qr_code;
+ const edited=await request('/api/billboards/'+row.id,{...body,title:'Patio draft',target:{type:'screen',tvId:'patio'},qrUrl:mapChallengeUrl,expectedRevision:row.revision},a.headers);
+ assert.equal(edited.status,200);row=edited.body.billboard;
+ assert.deepEqual(row.target,{type:'screen',tvId:'patio'});assert.deepEqual(row.published.target,{type:'screen',tvId:'bar'});
+ assert.equal((await state()).billboard.title,'One screen invitation');
+ assert.equal((await state('patio')).billboard.title,'Venue invitation');
+ assert.equal((await request('/b/'+code)).location,mapVenueUrl);
+ row=await publish(row);
+ assert.equal((await state()).billboard.title,'Group invitation');
+ assert.equal((await state('patio')).billboard.title,'Patio draft');
+ assert.equal((await request('/b/'+code)).status,404);
+ app.db.run("UPDATE tvs SET revoked=1 WHERE id='patio'");
+ assert.equal((await request('/api/billboards/'+row.id+'/publish',{expectedRevision:row.revision,destinationReviewed:true,reviewedQrUrl:row.qrUrl},a.headers)).status,400);
+});
+
+test('invitation saves require an explicit target in this venue instead of silently selecting every screen',async t=>{
+ const {app,request,a,body}=await fixture(t);
+ for(const target of [undefined,{}, {type:'screen',tvId:'other'}, {type:'screen',tvId:'missing'}, {type:'group',groupName:''}]){
+  const response=await request('/api/billboards/'+crypto.randomUUID(),{...body,target},a.headers);
+  assert.equal(response.status,400,JSON.stringify(target));
+ }
+ app.db.run("UPDATE tvs SET revoked=1 WHERE id='bar'");
+ assert.equal((await request('/api/billboards/'+crypto.randomUUID(),{...body,target:{type:'screen',tvId:'bar'}},a.headers)).status,400);
+ assert.equal(app.db.get('SELECT COUNT(*) n FROM venue_billboards').n,0);
+});
+
+test('Map publication requires operator review of the exact saved canonical destination and a URL edit invalidates it',async t=>{
+ const {app,request,a,body,create,state}=await fixture(t);
+ const upper='https://mixxmap.com/#area=10270CBC-6186-54BC-A225-6C98C6653404&place=curated_8FA64EF9-FDC4-5464-A5DE-02AF912FD753';
+ let row=await create({qrUrl:upper});const canonical=normalizeMapDestination(upper);
+ assert.equal(row.qrUrl,canonical);
+ const publishPath='/api/billboards/'+row.id+'/publish';
+ for(const confirmation of [{},{destinationReviewed:true},{reviewedQrUrl:canonical},{destinationReviewed:false,reviewedQrUrl:canonical},{destinationReviewed:true,reviewedQrUrl:upper}]){
+  assert.equal((await request(publishPath,{expectedRevision:row.revision,...confirmation},a.headers)).status,400);
+ }
+ assert.equal(app.db.get('SELECT COUNT(*) n FROM promotions').n,0);
+ const approved=await request(publishPath,{expectedRevision:row.revision,destinationReviewed:true,reviewedQrUrl:canonical},a.headers);
+ assert.equal(approved.status,200);row=approved.body.billboard;
+ assert.equal(row.published.destinationReview.source,'operator');assert.ok(Number.isSafeInteger(row.published.destinationReview.reviewedAt));
+ assert.equal(row.published.qrUrl,canonical);
+ const edited=await request('/api/billboards/'+row.id,{...body,qrUrl:mapChallengeUrl,expectedRevision:row.revision},a.headers);
+ assert.equal(edited.status,200);row=edited.body.billboard;
+ assert.equal((await request(publishPath,{expectedRevision:row.revision,destinationReviewed:true,reviewedQrUrl:canonical},a.headers)).status,400);
+ assert.equal((await state()).billboard.experience.type,'map-venue');
+ assert.equal((await request(publishPath,{expectedRevision:row.revision,destinationReviewed:true,reviewedQrUrl:row.qrUrl},a.headers)).status,200);
+ assert.equal((await state()).billboard.experience.type,'map-challenge');
+});
+
+test('malformed Map routes are rejected on save while existing published URLs stay unchanged until republished',async t=>{
+ const {app,request,a,body,create,publish,state}=await fixture(t);
+ for(const qrUrl of ['https://mixxmap.com/','https://mixxmap.com/?area=a&place=p','https://mixxmap.com/other#area=a&place=p','https://mixxmap.com:8443/#area=a&place=p','https://mixxmap.com/#area=a&place=p&challenge=c','https://mixxmap.com/#area=a&area=b&place=p','https://mixxmap.com/#area=a&place=two%20words']){
+  assert.equal((await request('/api/billboards/'+crypto.randomUUID(),{...body,qrUrl},a.headers)).status,400,qrUrl);
+ }
+ let row=await publish(await create());
+ const original='https://mixxmap.com/#area=10270CBC-6186-54BC-A225-6C98C6653404&place=curated_8FA64EF9-FDC4-5464-A5DE-02AF912FD753';
+ const legacy={title:row.title,description:row.description,qrUrl:original,groupName:'Bar',startsAt:row.startsAt,endsAt:row.endsAt};
+ app.db.run('UPDATE venue_billboards SET qr_url=?,published_json=? WHERE id=?',original,JSON.stringify(legacy),row.id);
+ const code=app.db.get('SELECT qr_code FROM venue_billboards WHERE id=?',row.id).qr_code;
+ assert.equal((await request('/b/'+code)).location,original);
+ assert.equal((await state()).billboard.experience.type,'map-venue');
+ assert.equal((await state('patio')).billboard,null);
+ const existing=(await request('/api/billboards',undefined,a.headers)).body.billboards[0];
+ assert.deepEqual(existing.target,{type:'group',groupName:'Bar'});assert.deepEqual(existing.published.target,existing.target);
+ const saved=await request('/api/billboards/'+row.id,{...body,qrUrl:original,target:{type:'screen',tvId:'patio'},expectedRevision:row.revision},a.headers);
+ assert.equal(saved.status,200);assert.equal(saved.body.billboard.qrUrl,normalizeMapDestination(original));
+ assert.equal((await request('/b/'+code)).location,original,'saving a canonical draft does not rewrite the published redirect');
+ assert.equal((await state()).billboard.experience.type,'map-venue');assert.equal((await state('patio')).billboard,null);
+});
+
 test('draft, publish and withdrawal enforce venue ownership, roles, CSRF, revision and valid group selection',async t=>{
  const {app,request,a,b,body,create}=await fixture(t),row=await create(),path='/api/billboards/'+row.id;
  assert.equal((await request('/api/billboards')).status,401);
  for(const suffix of ['', '/publish','/withdraw'])assert.equal((await request(path+suffix,{...body,expectedRevision:row.revision},b.headers)).status,404);
  assert.equal((await request(path,{...body,expectedRevision:row.revision},{...a.headers,'X-CSRF-Token':''})).status,403);
- assert.equal((await request('/api/billboards/'+crypto.randomUUID(),{...body,groupName:'Other'},a.headers)).status,400);
+ assert.equal((await request('/api/billboards/'+crypto.randomUUID(),{...body,target:{type:'group',groupName:'Other'}},a.headers)).status,400);
  app.db.run("INSERT INTO members VALUES(?,?,'viewer')",a.venue,b.user);const viewer={...b.headers,'X-Venue-Id':a.venue};
  assert.equal((await request('/api/billboards',undefined,viewer)).body.canEdit,false);
  assert.equal((await request(path+'/publish',{expectedRevision:row.revision},viewer)).status,403);
@@ -100,7 +196,7 @@ test('draft, publish and withdrawal enforce venue ownership, roles, CSRF, revisi
 test('player eligibility honors time windows, group priority, Clean Screen, QR-off and promotion preferences',async t=>{
  const {app,request,a,create,publish,state}=await fixture(t);
  const group=await publish(await create({title:'Group selection',qrUrl:mapVenueUrl}));
- await publish(await create({title:'Whole venue',groupName:''}));
+ await publish(await create({title:'Whole venue',target:{type:'venue'}}));
  assert.equal((await state()).billboard.title,'Group selection');assert.equal((await state()).billboard.experience.type,'map-venue');assert.equal((await state('patio')).billboard.title,'Whole venue');
  const future=await publish(await create({title:'Future',startsLocal:localTime(Date.now()+3600000,'America/Chicago'),endsLocal:localTime(Date.now()+7200000,'America/Chicago')}));assert.equal(future.status,'scheduled');assert.equal((await state()).billboard.title,'Group selection');
  let profile=await request('/api/saved-mixxes',{name:'Billboard policy',mix:{mode:'single',worlds:{golf:'normal'},subcategories:{},minutes:180,seed:1},playbackMode:'no-ads',showQr:false},a.headers);assert.equal(profile.status,201);
@@ -145,7 +241,7 @@ test('invalid destinations/schedules cannot publish and only declared billboard 
 
 
 test('game presentation suppresses a published billboard only on the selected TVs and stopping restores it',async t=>{
- const {app,request,a,create,publish,state}=await fixture(t);await publish(await create({groupName:'',qrUrl:mapVenueUrl}));
+ const {app,request,a,create,publish,state}=await fixture(t);await publish(await create({target:{type:'venue'},qrUrl:mapVenueUrl}));
  app.db.run("UPDATE users SET platform_role='admin' WHERE id=?",a.user);
  const game=await request('/api/admin/games/proof-trials-demo',{},a.headers);assert.equal(game.status,201);
  assert.equal((await request('/api/games/'+game.body.id+'/present',{groupName:'Bar'},a.headers)).status,200);

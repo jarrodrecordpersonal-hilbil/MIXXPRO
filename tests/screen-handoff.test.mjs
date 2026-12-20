@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {resolveReportStart,validateReportSelection,collectTradeHandoff,MAX_HANDOFF_RECORDS} from '../apps/web/screens/handoff.mjs';
+import {resolveReportStart,validateReportSelection,collectTradeHandoff,tradeSummaryText,MAX_HANDOFF_RECORDS} from '../apps/web/screens/handoff.mjs';
 
 const session={user:{role:'admin'},venues:[{id:'venue-a',name:'Venue A'},{id:'venue-b',name:'Venue B'}]};
 const selection={scope:'venue',venueId:'venue-a',filters:{tvId:'screen-a',world:'bourbon',q:'Sample',city:'Springfield',region:'IL',offset:'50',limit:'50'}};
@@ -118,4 +118,34 @@ test('a running handoff captures selection and manual metadata before asynchrono
  assert.equal(result.selection.venueId,'venue-a');assert.equal(result.selection.tvId,'screen-a');
  assert.equal(result.selection.asOf,snapshot.asOf);
  for(const q of fixture.calls)assert.equal(q.get('tvId'),'screen-a');
+});
+
+test('copyable Trade summary uses the complete window and labels reported and unknown facts',async()=>{
+ const fixture=source(405),handoff=await collectTradeHandoff({selection,snapshot:fixture.snapshot,reference:'TRADE-42',readReport:fixture.readReport});
+ handoff.summary.playsWithProgress=404;handoff.summary.ended=302;
+ const text=tradeSummaryText(handoff,{venueName:'Venue A',screenName:'Pilot screen',timeZone:'America/Chicago'});
+ assert.match(text,/PROVISIONAL PLAYBACK EVIDENCE/);
+ assert.match(text,/Venue A \[venue-a\].*Pilot screen \[screen-a\]/);
+ assert.match(text,/405 records; with progress: 404; reported ended: 302/);
+ assert.match(text,/135 demo\/sample; 135 marked non-demo; 135 unknown/);
+ assert.match(text,/All 405 records included/);
+ assert.match(text,/operator-entered, unverified.*TRADE-42/);
+ assert.match(text,/Display time \(America\/Chicago\)/);
+ assert.match(text,/end exclusive/);assert.ok(text.includes(new Date(snapshot.asOf).toISOString()));
+ assert.match(text,/does not verify physical TV display, human views, QR scans/);
+ assert.match(text,/Invitation history and offline-gap duration are not established/);
+});
+
+test('copyable Trade summary preserves missing counts and empty-window honesty',async()=>{
+ const fixture=source(0),handoff=await collectTradeHandoff({selection,snapshot:fixture.snapshot,readReport:fixture.readReport});
+ const text=tradeSummaryText(handoff,{timeZone:'not-a-time-zone'});
+ assert.match(text,/0 records; with progress: not reported; reported ended: not reported/);
+ assert.match(text,/Trade reference.*Not supplied/);assert.match(text,/Display time \(UTC\)/);
+ assert.match(text,/0 demo\/sample; 0 marked non-demo; 0 unknown/);
+});
+
+test('human summary cannot represent an incomplete export as complete',async()=>{
+ const fixture=source(1),handoff=await collectTradeHandoff({selection,snapshot:fixture.snapshot,readReport:fixture.readReport});
+ assert.throws(()=>tradeSummaryText({...handoff,completeness:{...handoff.completeness,complete:false}}),/complete playback export/);
+ assert.throws(()=>tradeSummaryText({...handoff,playbacks:[]}),/complete playback export/);
 });

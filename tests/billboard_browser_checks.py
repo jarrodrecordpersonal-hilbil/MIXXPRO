@@ -4,10 +4,12 @@ from zoneinfo import ZoneInfo
 import re
 import sqlite3
 import time
+from urllib.parse import parse_qs, unquote, urlsplit
 from playwright.sync_api import expect
+from invitation_browser_checks import assert_invitation_bounds, assert_qr_quiet_zone
 
 
-def billboard_checks(owner, page, player, player2, base, headers, database, out, passed, nav, wait):
+def billboard_checks(browser, owner, page, player, player2, base, headers, database, out, passed, nav, wait, errors):
     venue = owner.request.get(base+'/api/venue', headers=headers).json()
     main = next(t for t in venue['tvs'] if t['name']=='Main Bar')
     other = next(t for t in venue['tvs'] if t['name']=='Patio')
@@ -31,12 +33,24 @@ def billboard_checks(owner, page, player, player2, base, headers, database, out,
     page.on('dialog',accept)
     held=[]
     hold=lambda route:held.append(route)
+    guest_context=None
+    guest=None
+    guest_held=[]
+    hold_guest=lambda route:guest_held.append(route)
+    def open_saved_billboard(billboard_id):
+        library=page.locator('.bb-library')
+        if not library.evaluate('(element)=>element.open'):
+            library.locator('summary').click()
+        page.locator(f'[data-bb-open="{billboard_id}"]').click()
     try:
         wait(player,'video.videoHeight>video.videoWidth&&video.currentTime>.1&&!video.paused',timeout=20000)
         wait(player2,'video.videoHeight>video.videoWidth&&video.currentTime>.1&&!video.paused',timeout=20000)
-        nav(page,'commerce')
+        nav(page,'home')
+        page.locator(f'[data-action="screen-select"][data-id="{main["id"]}"]').click()
+        page.locator('.console-ecosystem [data-page="commerce"]').click()
         expect(page.locator('[data-bb-status]')).to_contain_text('Drafts are up to date')
         expect(page.get_by_role('heading',name='Guest experience.',exact=True)).to_be_visible()
+        expect(page.locator('[name="target"]')).to_have_value('screen:'+main['id'])
         page.locator('[data-bb-template="store-pick"]').click()
         title='Friday discovery <img src=x>'
         page.get_by_label('Headline',exact=True).fill(title)
@@ -45,14 +59,18 @@ def billboard_checks(owner, page, player, player2, base, headers, database, out,
         expect(page.locator('[name="qrUrl"]')).to_be_visible()
         page.locator('[name="qrUrl"]').fill('https://example.test/billboard-qa')
         page.locator('[data-bb-options] summary').click()
-        page.get_by_label('TV group',exact=True).select_option('Bar TVs')
+        page.locator('[name="target"]').select_option('group:Bar TVs')
         info=owner.request.get(base+'/api/billboards',headers=headers).json()
         start=(datetime.now(ZoneInfo(info['timeZone']))-timedelta(minutes=1)).strftime('%Y-%m-%dT%H:%M')
         page.locator('[name=startsLocal]').fill(start)
-        page.get_by_role('button',name='Save draft',exact=True).click()
+        with page.expect_response(lambda r: '/api/billboards/' in r.url and r.request.method=='POST' and not r.url.endswith('/publish')) as first_save:
+            page.get_by_role('button',name='Save draft',exact=True).click()
         expect(page.locator('[data-bb-status]')).to_contain_text('Draft saved')
+        assert first_save.value.status in [200,201],first_save.value.text()
+        billboard_id=first_save.value.json()['billboard']['id']
         expect(player.locator('#billboard')).to_be_hidden()
         page.reload();nav(page,'commerce')
+        open_saved_billboard(billboard_id)
         expect(page.get_by_label('Headline',exact=True)).to_have_value(title)
         page.screenshot(path=str(out/'billboard-editor-desktop.png'),full_page=True)
         passed('Venue editor saves and reloads a template-based draft without publishing or changing TV playback')
@@ -81,6 +99,7 @@ def billboard_checks(owner, page, player, player2, base, headers, database, out,
         assert publication['published']==1, publication
         page.screenshot(path=str(out/'pilot-published-home-desktop.png'),full_page=True)
         nav(page,'commerce')
+        open_saved_billboard(billboard_id)
         expect(page.get_by_label('Headline',exact=True)).to_have_value(title)
 
         page.get_by_label('Headline',exact=True).fill('The next store discovery.')
@@ -125,10 +144,12 @@ def billboard_checks(owner, page, player, player2, base, headers, database, out,
         expect(player.locator('#billboard')).to_be_hidden(timeout=12000)
         passed('The editor fits a phone, vertical TV layout preserves the short above the billboard, and withdrawal removes the display')
 
-        # Reuse the real landscape films and the same selected group. The Map URL
-        # is a synthetic route; inspect its local redirect without visiting Map.
+        # Both TVs now share a group. A selected-screen publication must still
+        # leave the other TV alone. Map URLs remain synthetic local fixtures.
         page.set_viewport_size({'width':1440,'height':1120})
-        player.set_viewport_size({'width':1440,'height':900})
+        player.set_viewport_size({'width':1280,'height':720})
+        response=owner.request.patch(base+'/api/tvs/'+other['id'],headers=headers,data={'group':'Bar TVs'})
+        assert response.status==200,response.text()
         with sqlite3.connect(database) as db:
             for content,status in catalog:db.execute('UPDATE content SET status=? WHERE id=?',(status,content))
             db.execute("UPDATE content SET status='draft' WHERE id='portrait-qa'")
@@ -139,19 +160,32 @@ def billboard_checks(owner, page, player, player2, base, headers, database, out,
             expect(target.locator('#qr-box')).to_be_visible()
         landscape=player.locator('#video').bounding_box()
         map_url='https://mixxmap.com/#area=washington&place=browser-fixture'
+        page.locator('[name="target"]').select_option('screen:'+main['id'])
+        expect(page.locator('[data-bb-target-label]')).to_contain_text('Main Bar')
         page.get_by_label('Headline',exact=True).fill('Explore this venue in MIXX MAP')
         page.get_by_label('Message',exact=True).fill('Open the local practice experience on your phone.')
         expect(page.locator('[name="qrUrl"]')).to_be_visible()
         page.locator('[name="qrUrl"]').fill(map_url)
         page.get_by_role('button',name='Save draft',exact=True).click()
         expect(page.locator('[data-bb-status]')).to_contain_text('Draft saved')
-        page.get_by_role('button',name='Publish Map experience',exact=True).click()
+        expect(page.locator('[name="destinationReviewed"]')).not_to_be_checked()
+        expect(page.get_by_role('button',name='Publish Map experience',exact=True)).to_be_disabled()
+        page.locator('[name="destinationReviewed"]').check()
+        with page.expect_response(lambda r: r.url.endswith('/publish') and r.request.method=='POST') as publication:
+            page.get_by_role('button',name='Publish Map experience',exact=True).click()
+        assert publication.value.status==200,publication.value.text()
+        reviewed=publication.value.request.post_data_json
+        assert reviewed['destinationReviewed'] is True and reviewed['reviewedQrUrl']==map_url,reviewed
         expect(page.locator('[data-bb-status]')).to_contain_text('Billboard published')
         expect(player.locator('#billboard')).to_be_visible(timeout=12000)
         expect(player.locator('#billboard')).to_have_class(re.compile(r'\bmap-experience\b'))
         expect(player.locator('#stage')).to_have_class(re.compile(r'\bhas-map-experience\b'))
-        expect(player.locator('#billboard-qr-label')).to_have_text('Explore on MIXX MAP')
+        expect(player.locator('#billboard-mode')).to_have_text('MIXX MAP · VENUE')
+        expect(player.locator('#billboard-qr-label')).to_have_text('Explore this venue')
+        expect(player.locator('#billboard-qr-box')).to_contain_text('Open on your phone')
         wait(player,'document.getElementById("billboard-qr").complete&&document.getElementById("billboard-qr").naturalWidth>0')
+        assert_qr_quiet_zone(unquote(player.locator('#billboard-qr').get_attribute('src').split(',',1)[1]))
+        assert_invitation_bounds(player,'#billboard','#billboard-qr',192,True)
         expect(player.locator('#qr-box')).to_be_hidden()
         expect(player2.locator('#billboard')).to_be_hidden()
         expect(player2.locator('#qr-box')).to_be_visible()
@@ -168,25 +202,38 @@ def billboard_checks(owner, page, player, player2, base, headers, database, out,
         redirect=owner.request.get(base+'/b/'+map_code,max_redirects=0)
         assert redirect.status==302 and redirect.headers['location']==map_url
         player.screenshot(path=str(out/'mixx-map-landscape-experience.png'),full_page=True)
-        passed('Guest experience publishes a loaded MIXX Map QR over one full-size playing landscape film, preserves the exact Map fragment and leaves the other TV unchanged')
+        saved=publication.value.json()['billboard']
+        assert saved['published']['target']=={'type':'screen','tvId':main['id']},saved
+        passed('A reviewed Map destination publishes to the explicit selected screen, preserves the exact fragment and leaves a second TV in the same group playing its existing content and QR')
 
         player.set_viewport_size({'width':844,'height':390})
         expect(player.locator('#billboard')).to_be_visible()
         wait(player,'document.getElementById("billboard-qr").complete&&document.getElementById("billboard-qr").naturalWidth>0')
-        compact=player.evaluate('''()=>{
-            const panel=document.getElementById('billboard').getBoundingClientRect();
-            const qr=document.getElementById('billboard-qr').getBoundingClientRect();
-            return {panel:{left:panel.left,top:panel.top,right:panel.right,bottom:panel.bottom},
-                qr:{left:qr.left,top:qr.top,right:qr.right,bottom:qr.bottom},width:innerWidth,height:innerHeight};
-        }''')
-        assert compact['qr']['left']>=max(0,compact['panel']['left']),compact
-        assert compact['qr']['top']>=max(0,compact['panel']['top']),compact
-        assert compact['qr']['right']<=min(compact['width'],compact['panel']['right']),compact
-        assert compact['qr']['bottom']<=min(compact['height'],compact['panel']['bottom']),compact
+        assert_invitation_bounds(player,'#billboard','#billboard-qr',132,True)
         assert not player.locator('#video').evaluate('(video)=>video.paused')
         player.screenshot(path=str(out/'mixx-map-landscape-844x390.png'),full_page=True)
-        passed('The Map QR stays fully inside its visible card and the viewport on a short 844 by 390 landscape screen while the film plays')
+        passed('The larger Map QR retains its four-module white border, stays inside its card and viewport, and leaves the video center clear at 1280 by 720 and 844 by 390')
         player.set_viewport_size({'width':1280,'height':720})
+
+        map_url='https://mixxmap.com/#area=washington&challenge=browser-fixture'
+        page.locator('[name="qrUrl"]').fill(map_url)
+        expect(page.locator('[name="destinationReviewed"]')).not_to_be_checked()
+        page.get_by_role('button',name='Save draft',exact=True).click()
+        expect(page.locator('[data-bb-status]')).to_contain_text('Draft saved')
+        expect(page.get_by_role('button',name='Publish Map experience',exact=True)).to_be_disabled()
+        page.locator('[name="destinationReviewed"]').check()
+        page.get_by_role('button',name='Publish Map experience',exact=True).click()
+        expect(player.locator('#billboard-mode')).to_have_text('MIXX MAP · CHALLENGE',timeout=12000)
+        expect(player.locator('#billboard-qr-label')).to_have_text('Open local challenge')
+        expect(player2.locator('#billboard')).to_be_hidden()
+        assert owner.request.get(base+'/b/'+map_code,max_redirects=0).status==404
+        with sqlite3.connect(database) as db:
+            map_code=db.execute('SELECT qr_code FROM venue_billboards WHERE venue_id=?',(main['venue_id'],)).fetchone()[0]
+        redirect=owner.request.get(base+'/b/'+map_code,max_redirects=0)
+        assert redirect.status==302 and redirect.headers['location']==map_url
+        player.screenshot(path=str(out/'mixx-map-challenge-1280x720.png'),full_page=True)
+        page.screenshot(path=str(out/'reviewed-screen-invitation-desktop.png'),full_page=True)
+        passed('Changing the Map address invalidates review, requires a new reviewed publication and automatically labels the challenge invitation')
 
         # The normal player controls retain priority over the guest invitation.
         response=owner.request.post(base+'/api/commands',headers=headers,data={'kind':'pause','ids':[main['id']]})
@@ -209,11 +256,68 @@ def billboard_checks(owner, page, player, player2, base, headers, database, out,
         assert response.status==200,response.text()
         expect(player.locator('#game-stage')).to_be_visible(timeout=12000)
         expect(player.locator('#billboard')).to_be_hidden()
-        expect(player2.locator('#game-stage')).to_be_hidden()
+        expect(player2.locator('#game-stage')).to_be_visible(timeout=12000)
+        expect(player.locator('#qr-box')).to_be_hidden()
+        expect(player2.locator('#qr-box')).to_be_hidden()
+        qr_path=urlsplit(player.locator('#game-qr').get_attribute('src'))
+        venue_code=qr_path.path.split('/')[-1].removesuffix('.svg')
+        assert parse_qs(qr_path.query)['t']==[main['id']]
+        guest_query='?v='+venue_code+'&t='+main['id']
+        guest_context=browser.new_context(viewport={'width':390,'height':844})
+        guest_context.on('page',lambda new_page:new_page.on('pageerror',lambda error:errors.append(str(error))))
+        # Follow the real link while fulfilling only this synthetic Map origin
+        # locally. The test never contacts a live Map deployment.
+        guest_context.route('https://mixxmap.com/**',lambda route:route.fulfill(status=200,content_type='text/html',body='<!doctype html><title>Local Map navigation fixture</title><h1>Map destination reached</h1>'))
+        guest=guest_context.new_page()
+        guest.goto(base+'/games/MAPQA'+guest_query)
+        continuation=guest.locator('[data-keep-exploring]')
+        expect(continuation).to_be_visible(timeout=12000)
+        expect(continuation).to_have_attribute('href',map_url)
+        expect(continuation).to_have_attribute('target','_blank')
+        state=guest_context.request.get(base+'/api/public/games/MAPQA'+guest_query).json()
+        assert state['continuation']['url']==map_url and state['continuation']['type']=='map-challenge',state
+        assert owner.request.get(base+'/api/public/games/MAPQA?v='+venue_code+'&t='+other['id']).json()['continuation'] is None
+        assert owner.request.get(base+'/api/public/games/MAPQA?v='+venue_code).json()['continuation'] is None
+        guest.screenshot(path=str(out/'event-keep-exploring-mobile.png'),full_page=True)
+        with guest.expect_popup() as opened_map:
+            continuation.click()
+        map_page=opened_map.value
+        expect(map_page).to_have_url(map_url)
+        expect(map_page.get_by_role('heading',name='Map destination reached')).to_be_visible()
+        map_page.close()
+        expect(guest.get_by_role('heading',name='Join the tasting')).to_be_visible()
+        passed('The event QR carries the selected screen context; an anonymous guest can open the exact reviewed Map destination in a separate tab, while another screen and an unscoped venue link receive no continuation')
+
+        with sqlite3.connect(database) as db:
+            promotion_id,original_end=db.execute('SELECT id,ends_at FROM promotions WHERE id=(SELECT promotion_id FROM venue_billboards WHERE id=?)',(billboard_id,)).fetchone()
+            short_end=int(time.time()*1000)+6000
+            db.execute('UPDATE promotions SET ends_at=? WHERE id=?',(short_end,promotion_id))
+        try:
+            with guest.expect_response(lambda response:'/api/public/games/MAPQA?' in response.url and response.request.method=='GET') as short_lease:
+                guest.reload()
+            assert short_lease.value.json()['continuation']['expiresAt']==short_end
+            expect(continuation).to_be_visible()
+            guest.route('**/api/public/games/MAPQA*',hold_guest)
+            expect(continuation).to_be_hidden(timeout=8000)
+            expect(guest.locator('body')).to_have_attribute('data-connected','true')
+            assert owner.request.get(base+'/b/'+map_code,max_redirects=0).status==404
+        finally:
+            with sqlite3.connect(database) as db:
+                db.execute('UPDATE promotions SET ends_at=? WHERE id=?',(original_end,promotion_id))
+            guest.unroute('**/api/public/games/MAPQA*',hold_guest)
+            for route in guest_held:
+                try:route.abort()
+                except Exception:pass
+            guest_held.clear()
+        expect(continuation).to_be_visible(timeout=12000)
+        passed('The guest Map link disappears at the real publication expiry while the guest remains connected, and reappears only after a fresh eligible publication window')
         response=owner.request.post(base+'/api/games/'+event_id+'/stop-presenting',headers=headers,data={'groupName':'Bar TVs'})
         assert response.status==200,response.text()
         expect(player.locator('#game-stage')).to_be_hidden(timeout=12000)
+        expect(player2.locator('#game-stage')).to_be_hidden(timeout=12000)
+        expect(continuation).to_be_hidden(timeout=12000)
         expect(player.locator('#billboard')).to_be_visible(timeout=12000)
+        expect(player2.locator('#qr-box')).to_be_visible()
         passed('Pausing a screen or presenting a live event hides the Map QR, and ordinary playback restores it after the higher-priority state ends')
 
         response=owner.request.post(base+'/api/tvs/'+main['id']+'/profile',headers=headers,data={'savedMixxId':no_qr})
@@ -243,13 +347,28 @@ def billboard_checks(owner, page, player, player2, base, headers, database, out,
         assert not player.locator('#video').evaluate('(video)=>video.paused')
         player.context.set_offline(False)
         expect(player.locator('#billboard')).to_be_visible(timeout=20000)
+        response=owner.request.post(base+'/api/games/'+event_id+'/present',headers=headers,data={'groupName':'Bar TVs'})
+        assert response.status==200,response.text()
+        expect(player.locator('#game-stage')).to_be_visible(timeout=12000)
+        expect(continuation).to_be_visible(timeout=12000)
         page.get_by_role('button',name='Withdraw',exact=True).click()
         expect(page.locator('[data-bb-status]')).to_contain_text('Billboard withdrawn')
+        expect(continuation).to_be_hidden(timeout=12000)
+        assert guest_context.request.get(base+'/api/public/games/MAPQA'+guest_query).json()['continuation'] is None
+        response=owner.request.post(base+'/api/games/'+event_id+'/stop-presenting',headers=headers,data={'groupName':'Bar TVs'})
+        assert response.status==200,response.text()
+        expect(player.locator('#game-stage')).to_be_hidden(timeout=12000)
         expect(player.locator('#billboard')).to_be_hidden(timeout=12000)
         expect(player.locator('#qr-box')).to_be_visible()
         assert owner.request.get(base+'/b/'+map_code,max_redirects=0).status==404
-        passed('Map invitations expire during a stalled connection, disappear offline and withdraw cleanly, while cached video continues and ordinary commerce QR returns')
+        passed('Map invitations expire during a stalled connection, disappear offline and withdraw from both TV and guest continuation; cached video continues and ordinary commerce QR returns')
     finally:
+        if guest:
+            guest.unroute('**/api/public/games/MAPQA*',hold_guest)
+        for route in guest_held:
+            try:route.abort()
+            except Exception:pass
+        if guest_context:guest_context.close()
         player.context.set_offline(False)
         player.unroute('**/api/player/state',hold)
         page.remove_listener('dialog',accept)

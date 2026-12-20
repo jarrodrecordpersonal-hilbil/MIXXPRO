@@ -18,3 +18,7 @@ select{font:inherit;width:100%;background:#ffffff;color:var(--cream);border:1px 
 
 /* Shared MIXXWAVE guest surface: clear controls and compact mobile flow. */
 .game-hero{padding:36px 0 24px}.game-panel{border-radius:12px}.game-wordmark{letter-spacing:.04em}.primary{color:#fff}.primary:disabled{opacity:.55}.pick button strong{font-weight:650}.game-panel input,.game-panel select{min-height:48px}a:focus-visible{outline:3px solid var(--gold);outline-offset:4px}@media(max-width:620px){.game-hero{padding:28px 0 18px}.game-home{padding:20px 16px 0}.game-panel{padding:20px 18px}}
+.game-continuation{margin-top:24px;border-color:#c9ded2;background:#f4faf6}
+.game-continuation h2{font-size:22px}
+.game-continuation .secondary{display:inline-flex;align-items:center;gap:18px;text-decoration:none;min-height:48px;border-color:#a4c4b1;background:#fff}
+.game-continuation .fine{margin-top:12px;line-height:1.5}

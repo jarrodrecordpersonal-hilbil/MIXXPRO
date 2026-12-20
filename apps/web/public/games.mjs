@@ -1,13 +1,16 @@
+import {continuationForGuest} from './game-continuation.mjs';
 const h=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const code=decodeURIComponent(location.pathname.split('/').filter(Boolean)[1]||'').toUpperCase();
-const venueCode=new URL(location.href).searchParams.get('v')||'', $=id=>document.getElementById(id);
-let state=null,connected=false,busy=false,polling=false,generation=0,offset=0,renderKey='',uncertain=false,accountUserId=null;
+const pageParams=new URL(location.href).searchParams,venueCode=pageParams.get('v')||'',tvId=pageParams.get('t')||'', $=id=>document.getElementById(id);
+const guestQuery=new URLSearchParams({...venueCode?{v:venueCode}:{},...tvId?{t:tvId}:{}}).toString();
+let state=null,connected=false,busy=false,polling=false,generation=0,offset=0,renderKey='',uncertain=false,accountUserId=null,continuationKey='';
+const continuationPanel=document.createElement('section');continuationPanel.className='game-panel game-continuation hidden';continuationPanel.setAttribute('aria-label','Keep exploring');$('play').after(continuationPanel);
 const clock=()=>Date.now()+offset;
 const feedback=message=>{$('feedback').textContent=message;};
 async function api(path,body){
   const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),10000);
   try{
-    const response=await fetch(path.startsWith('/api/')?path:'/api/public/games/'+encodeURIComponent(code)+path+(venueCode?'?v='+encodeURIComponent(venueCode):''),{
+    const response=await fetch(path.startsWith('/api/')?path:'/api/public/games/'+encodeURIComponent(code)+path+(guestQuery?'?'+guestQuery:''),{
       method:body===undefined?'GET':'POST',headers:body===undefined?{}:{'Content-Type':'application/json',...(state?.account?.csrf?{'X-CSRF-Token':state.account.csrf}:{})},body:body===undefined?undefined:JSON.stringify(body),credentials:'same-origin',cache:'no-store',signal:controller.signal
     });
     const data=await response.json();
@@ -29,7 +32,16 @@ function updateClock(){
   const e=state.event,left=e.phaseDeadline?Math.max(0,Math.ceil((e.phaseDeadline-clock())/1000)):null;
   $('countdown').textContent=connected&&left!==null&&['predictions','judging'].includes(e.phase)?String(left):'';
   $('status').textContent=e.status==='final'?'Final results':e.phase==='predictions'?(left===0?'Predictions closed':'Make your picks before time runs out.'):e.phase==='judging'?'Judges are deciding.':e.phase==='results'?'Results are in.':'Waiting for the host.';
+  renderContinuation();
   controls();
+}
+function renderContinuation(){
+ const continuation=continuationForGuest(state,{connected,now:clock(),venueCode,tvId}),key=continuation?JSON.stringify(continuation):'';
+ if(key!==continuationKey){
+  continuationKey=key;
+  continuationPanel.innerHTML=continuation?`<p class="eyebrow">OPTIONAL NEXT STOP</p><h2>Keep exploring</h2><p class="muted">${h(continuation.headline|| (continuation.type==='map-venue'?'Explore the venue’s details.':'Explore the local challenge.'))}</p><a class="secondary" data-keep-exploring href="${h(continuation.url)}" target="_blank" rel="noopener noreferrer">Explore on MIXX Map <span aria-hidden="true">↗</span></a><p class="fine">${continuation.type==='map-venue'?'Venue':'Challenge'} details open in a new tab. Your game and results stay here.</p>`:'';
+ }
+ continuationPanel.classList.toggle('hidden',!continuation);
 }
 function render(data){
   state=data;offset=data.serverTime-Date.now();

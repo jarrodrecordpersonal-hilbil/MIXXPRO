@@ -1,5 +1,20 @@
 import {scoreRows,teamRows,teamRules} from '../game-standings.mjs';
 import {participantCookie,participantFor,accountParticipant,accountWrite,bindAccount,gameAccountView} from '../game-identity.mjs';
+import {mapContinuationFor} from '../billboards.mjs';
+
+function presentedScreen(context,eventId,venueId,screenId,completed=false){
+ if(typeof screenId!=='string'||!screenId||screenId.length>80)return null;
+ const {db,config}=context,tv=db.get('SELECT * FROM tvs WHERE id=? AND venue_id=? AND revoked=0',screenId,venueId);
+ if(!tv)return null;
+ // Live QR selection mirrors the player. Final guests can retain their completed context.
+ const statuses=completed?"('open','live','final')":"('open','live')";
+ const presentation=db.get(`SELECT p.event_id FROM event_presentations p JOIN tasting_events e ON e.id=p.event_id WHERE p.venue_id=? AND p.active=1 AND e.status IN ${statuses} AND (p.group_name='' OR p.group_name=?) ORDER BY p.updated_at DESC LIMIT 1`,venueId,tv.group_name||'');
+ if(presentation?.event_id!==eventId)return null;
+ const venue=context.getVenue(venueId),allowed=context.tvRows(venueId).slice(0,venue.plan==='free'?config.FREE_TV_LIMIT:venue.seats);
+ if(!allowed.some(row=>row.id===tv.id))return null;
+ return {tv,settings:context.effective(tv,venue)};
+}
+
 export function eventView(db,event){
  const entries=db.all('SELECT id,seed,name,story FROM tasting_entries WHERE event_id=? ORDER BY seed',event.id);
  const matchups=db.all('SELECT id,round,slot,entry_a_id AS entryAId,entry_b_id AS entryBId FROM tasting_matchups WHERE event_id=? ORDER BY round,slot',event.id);
@@ -11,9 +26,16 @@ export async function gameRoutes(context){
  const {req,res,path,method,url,b,db,config,json,audit,transaction,access,admin,id,now,token,hash,fail,text,qrSvg}=context;
  if(method==='GET'&&/^\/game-qr\/[A-Za-z0-9_-]+\/[A-Za-z0-9_-]+\.svg$/.test(path)){
   const [, ,code,file]=path.split('/'),venueCode=file.slice(0,-4);
-  const venue=db.get("SELECT v.id FROM venues v JOIN event_presentations p ON p.venue_id=v.id JOIN tasting_events e ON e.id=p.event_id WHERE v.qr_code=? AND e.code=? AND p.active=1 AND e.status IN ('open','live') LIMIT 1",venueCode,code);
+  const venue=db.get("SELECT v.id,e.id AS eventId FROM venues v JOIN event_presentations p ON p.venue_id=v.id JOIN tasting_events e ON e.id=p.event_id WHERE v.qr_code=? AND e.code=? AND p.active=1 AND e.status IN ('open','live') LIMIT 1",venueCode,code);
   if(!venue)fail(404,'Event QR is not available.');
-  const svg=qrSvg(`${config.APP_ORIGIN}/games/${code}?v=${venueCode}`).replace('Venue QR code','Join Bourbon Games');
+  const screenId=url.searchParams.get('t');
+  if(url.searchParams.has('t')){
+   const scoped=url.searchParams.getAll('t').length===1?presentedScreen(context,venue.eventId,venue.id,screenId):null;
+   if(!scoped||scoped.settings.playbackMode==='clean'||scoped.settings.showQr===false)fail(404,'Event QR is not available for this screen.');
+  }
+  const query=new URLSearchParams({v:venueCode,...(screenId?{t:screenId}:{})});
+  let svg;try{svg=qrSvg(`${config.APP_ORIGIN}/games/${code}?${query}`).replace('Venue QR code','Join Bourbon Games');}
+  catch{fail(400,'The event QR address is too long. Ask your administrator to configure a shorter app address.');}
   res.writeHead(200,{'Content-Type':'image/svg+xml','Cache-Control':'no-store'});return res.end(svg);
  }
  if(method==='POST'&&path==='/api/admin/games/proof-trials-demo'){
@@ -107,8 +129,10 @@ export async function gameRoutes(context){
   const raw=participantCookie(req),participant=participantFor(context,event.id);
   const predictions=participant?db.all('SELECT p.matchup_id AS matchupId,p.prediction_kind AS kind,p.judge_id AS judgeId,p.entry_id AS entryId,p.submitted_at AS submittedAt FROM game_predictions p JOIN tasting_matchups m ON m.id=p.matchup_id WHERE p.participant_id=? AND m.event_id=? ORDER BY p.matchup_id,p.prediction_kind,p.judge_id',participant.id,event.id):[];
   const venueCode=url.searchParams.get('v'),venue=venueCode?db.get('SELECT v.id,v.name FROM venues v JOIN event_presentations p ON p.venue_id=v.id WHERE v.qr_code=? AND p.event_id=? AND p.active=1 LIMIT 1',venueCode,event.id):null;
+  const screen=venue&&url.searchParams.getAll('v').length===1&&url.searchParams.getAll('t').length===1?presentedScreen(context,event.id,venue.id,url.searchParams.get('t'),event.status==='final'):null,stamp=now();
+  const continuation=screen?mapContinuationFor(db,screen.tv,screen.settings,stamp):null;
   const standings=scoreRows(db,event.id),user=context.readSession(req),myTeam=user?db.get('SELECT m.venue_id AS venueId,v.name FROM game_team_memberships m JOIN venues v ON v.id=m.venue_id WHERE m.user_id=? AND m.event_id=?',user.id,event.id):null;
-  return json(res,200,{event:eventView(db,event),participant,predictions,venue,serverTime:now(),standings,teams:teamRows(db,event.id,standings),myTeam:myTeam||null,account:gameAccountView(context,event.id),scoring:{bracket:'1 point for each published matchup winner predicted correctly.',judge:'1 point for each named judge choice predicted correctly, after the matchup result is published.'}});
+  return json(res,200,{event:eventView(db,event),participant,predictions,venue,continuation,serverTime:stamp,standings,teams:teamRows(db,event.id,standings),myTeam:myTeam||null,account:gameAccountView(context,event.id),scoring:{bracket:'1 point for each published matchup winner predicted correctly.',judge:'1 point for each named judge choice predicted correctly, after the matchup result is published.'}});
  }
  if(method==='POST'&&path.startsWith('/api/public/games/')&&path.endsWith('/join')){
   const code=path.split('/')[4],event=db.get("SELECT * FROM tasting_events WHERE code=? AND status IN ('open','live')",code);if(!event)fail(404,'This event is not open.');

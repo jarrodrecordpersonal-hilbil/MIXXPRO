@@ -90,3 +90,30 @@ export async function collectTradeHandoff({readReport,selection,snapshot,referen
     playbacks:records
   };
 }
+
+/** A human-readable companion to the complete export, without inventing missing history. */
+export function tradeSummaryText(handoff,{venueName='',screenName='',timeZone='UTC'}={}) {
+  if (!handoff?.completeness?.complete || !handoff.completeness.allPages || !Array.isArray(handoff.playbacks) || handoff.completeness.records !== handoff.playbacks.length) {
+    throw Error('Prepare the complete playback export before copying its summary.');
+  }
+  const clean = value => String(value ?? '').replace(/\s+/g,' ').trim();
+  const count = value => Number.isFinite(value) && value >= 0 ? value.toLocaleString('en-US',{maximumFractionDigits:3}) : 'not reported';
+  const {selection,summary}=handoff;
+  const utc = stamp => new Date(stamp).toISOString();
+  let formatter;
+  try { formatter = new Intl.DateTimeFormat('en-US',{timeZone,dateStyle:'medium',timeStyle:'long'}); }
+  catch { timeZone='UTC';formatter = new Intl.DateTimeFormat('en-US',{timeZone,dateStyle:'medium',timeStyle:'long'}); }
+  const venue = selection.venueId ? `${clean(venueName)||'Selected venue'} [${clean(selection.venueId)}]` : `${count(summary.venues)} reporting venues`;
+  const screen = selection.tvId ? `${clean(screenName)||'Selected screen'} [${clean(selection.tvId)}]` : `${count(summary.screens)} reporting screens`;
+  const reference = handoff.handoff?.tradeCampaignReference?.value;
+  return [
+    'MIXXWAVE · PROVISIONAL PLAYBACK EVIDENCE',
+    `Venue: ${venue} · Screen: ${screen}`,
+    `Window UTC: ${utc(selection.from)} to ${utc(selection.to)} (end exclusive). Snapshot: ${utc(selection.asOf)}.`,
+    `Display time (${timeZone}): ${formatter.format(selection.from)} to ${formatter.format(selection.to)} (end exclusive).`,
+    `Player reports: ${count(summary.recordedPlays)} records; with progress: ${count(summary.playsWithProgress)}; reported ended: ${count(summary.ended)}; reported seconds: ${count(summary.reportedSeconds)}.`,
+    `Source flags: ${count(summary.demoRecords)} demo/sample; ${count(summary.nonDemoRecords)} marked non-demo; ${count(summary.unknownDemoRecords)} unknown. Demo/sample activity is not commercial delivery.`,
+    `Trade reference (operator-entered, unverified): ${clean(reference)||'Not supplied'}. All ${handoff.completeness.records.toLocaleString('en-US')} records included in the JSON export.`,
+    'Device-reported media progress only; does not verify physical TV display, human views, QR scans, visits, challenge completion or sales. Invitation history and offline-gap duration are not established by this export.'
+  ].join('\n');
+}

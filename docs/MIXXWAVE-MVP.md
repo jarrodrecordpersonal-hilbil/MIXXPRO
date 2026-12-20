@@ -10,6 +10,8 @@ MIXXWAVE is the venue screen and live-event surface in MIXX. Its first useful lo
 
 The pilot starts with one venue, one screen and two guest phones. Add screens after this loop is repeatable. A real TV and phone-camera scan remain field acceptance; automated browser playback does not substitute for those observations.
 
+The owner’s product direction is **50% commercial / 50% consumer** for each of MIXXWAVE, SWAY and MIXX Map. Assess both the business operator’s ability to run the experience and the consumer’s reason to watch, participate and return. This describes the two product audiences; it does not define a fixed advertising schedule or revenue split.
+
 ## Where each property belongs
 
 | Property | Role in this MVP |
@@ -33,11 +35,13 @@ Commands target the selected screen. A channel change must be acknowledged befor
 
 ### Invite
 
-Open **Guest experience** from the selected-screen panel or Settings. Add the exact approved public MIXX Map venue or challenge URL, a headline and a short message. Review the publishing window and actual TV group. Blank group means every TV in the venue, not only the currently selected screen.
+Open **Guest experience** from the selected-screen panel or Settings. New invitations opened from a selected screen start with that screen as their target. Choose an explicit screen, TV group or whole-venue target and review its name before publishing. Existing publications retain their previous targets until explicitly changed and republished.
 
-Save the draft, inspect the destination and preview, then publish. The published snapshot remains active until explicitly replaced, withdrawn or expired. A saved draft does not change a live QR. The application recognizes the Map route shape; the operator must check that the destination is the intended experience and that its venue is participating.
+Add the exact approved public MIXX Map venue or challenge URL, a headline and a short message. Recognized UUID hex values are normalized without changing unrelated case-sensitive identifiers. Save the draft, open its destination, confirm that the published consumer experience is correct and usable, inspect the TV preview, then publish. Map publication requires the operator’s confirmation for the exact saved destination. This is a human check, not a remote catalogue certification. The published snapshot remains active until explicitly replaced, withdrawn or expired. Saving a draft does not change a live QR.
 
 Map invitations use the existing short `/b/` redirect, which preserves the full Map fragment. On ordinary landscape video, an active Map invitation appears as a compact QR card while the film keeps its full frame. Portrait programming retains the side/bottom billboard layout. Ordinary non-Map billboards remain portrait-only.
+
+Automatic invitation labels distinguish a venue to explore, a local challenge, a live event and product details. The operator’s headline supplies the specific reason to participate. QR images preserve the encoder’s four-module white border and use a larger responsive footprint. Physical viewing-distance legibility still needs the venue TV and two actual phone cameras; viewport checks do not establish scan distance or speed.
 
 Only one guest QR takes priority:
 
@@ -49,6 +53,12 @@ Clean Screen, QR-off, promotion preferences, group targeting, expiry and offline
 
 Use **Live events** for the existing shared local event flow. Public Map routes and live-event guest sessions remain separate experiences; opening either link does not establish a shared account.
 
+### Keep exploring after an event
+
+An event QR carries the public venue and screen context. During the guest’s waiting or results view, a **Keep exploring** invitation can link to the currently eligible published Map destination for that same screen. It disappears when the destination expires, is withdrawn, or is no longer eligible. Legacy event links without a screen context do not guess a destination from another room.
+
+The continuation opens the exact public Map link. It does not transfer an event identity, automatically join a Map challenge, save a visit, or create a purchase record. Existing event picks, scores, guest sessions and optional account tools remain intact.
+
 ### Record
 
 Choose **Screen activity** beside the selected screen. The link carries the venue and screen so an administrator lands on that selected venue rather than the whole network. The reporting server still checks access.
@@ -56,6 +66,8 @@ Choose **Screen activity** beside the selected screen. The link carries the venu
 Select the time window and download the MIXX Trade evidence file. The export preserves the report's fixed snapshot and all pages within its documented limit. It includes actual device playback rows, native campaign references and sample/demo indicators. An optional Trade reference is operator-supplied metadata; it does not rewrite historical campaign attribution or create a cross-product database relationship.
 
 Use the file in the matching Trade program's authorized evidence review. The existing CSV download remains explicitly limited to its displayed page.
+
+**Copy summary for MIXX Trade** prepares the same complete reporting snapshot and makes a plain-text summary available for manual evidence notes. It includes the selected venue/screen, UTC and explicitly named display-time-zone window, reported playback counts/seconds, demo and unknown flags, and the unverified operator reference. The existing JSON schema and native campaign IDs remain unchanged. Historical invitation presentation and offline-gap duration are not reconstructed from current configuration. A clipboard fallback leaves the complete summary visible for manual copying.
 
 | Record | Meaning |
 | --- | --- |
@@ -65,6 +77,20 @@ Use the file in the matching Trade program's authorized evidence review. The exi
 | Map visits, challenge completion or redemption | Not integrated into this playback export. |
 | Commerce activity | Existing separate records; not inferred from Map discovery or exported as playback evidence. |
 | Trade reference | Manual association for review, not verified campaign attribution or automatic delivery credit. |
+
+## First room acceptance
+
+Grade commercial ease and consumer value separately with one real TV and two separate guest phones. Operator browser checks do not finish this field gate.
+
+| Moment | Commercial observation | Consumer observation |
+| --- | --- | --- |
+| Connect and play | The selected TV connects; Play and remote controls produce the reported state. | Video and sound work on the physical display from a normal seat. |
+| Publish an invitation | Only the explicitly chosen screen receives the reviewed, currently usable destination. | Both testers can explain the invitation before scanning; the QR opens its promised destination at the room’s actual viewing distance. |
+| Join a live event | The event replaces the Map QR without competing invitations. | Two phones retain separate event participants and can complete a deliberate action. |
+| Continue from results | The screen’s still-eligible Map publication supplies the continuation. | Each phone can open that exact Map card without rescanning the TV; no visit or challenge enrollment happens automatically. |
+| Review delivery | The complete export and copied summary use the same reporting window and preserve sample flags. | Witnessed participation is written down separately from player reports; purchases remain outside this test. |
+
+Use actual host-approved information or clearly labeled rehearsal content. Operator confirmation cannot turn a demonstration offer into a redeemable promise. QR distance, focus time, physical audio and real Map-side persistence must be observed and recorded during this test.
 
 ## Keep outside this MVP
 
