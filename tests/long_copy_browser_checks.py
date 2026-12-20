@@ -148,7 +148,7 @@ def long_copy_checks(browser, owner, base, headers, out, passed, nav, errors):
                         card = page.locator('[data-bb-phone-card]')
                         if mode != 'ended':
                             expect(card.locator('.bb-phone-headline')).to_have_text(title)
-                            expect(card.locator('.bb-phone-copy')).to_contain_text(message)
+                            expect(card.locator('.bb-phone-copy').filter(has_text=message)).to_have_text(message)
                         assert_no_overflow(page, f'preview {kind}/{source}/{mode}', width)
                         assert card.evaluate('(el) => el.scrollWidth <= el.clientWidth')
                         cta = card.locator('.bb-phone-cta')
