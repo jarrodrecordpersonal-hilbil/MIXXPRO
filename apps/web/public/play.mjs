@@ -5,6 +5,6 @@ input.addEventListener('input',()=>{input.value=input.value.toUpperCase().replac
 form.addEventListener('submit',event=>{
   event.preventDefault();
   const code=input.value.trim().toUpperCase();
-  if(!/^[A-Z0-9_-]{3,20}$/.test(code)){error.textContent='Enter the code shown on the screen.';input.focus();return;}
+  if(!/^[A-Z0-9_-]{3,20}$/.test(code)){error.textContent='Enter the live event code shown on the venue screen.';input.focus();return;}
   location.assign('/games/'+encodeURIComponent(code));
 });
