@@ -100,12 +100,38 @@ with tempfile.TemporaryDirectory(prefix='mixxpro-native-') as temp:
                 player2 = None
                 try:
                     page.goto(BASE)
+                    expect(page.get_by_role('heading', name='Venue sign in', exact=True)).to_be_visible()
+                    expect(page.locator('input[name="name"]')).to_have_count(0)
+                    for width, height in ((320,568),(375,667),(390,844),(430,932)):
+                        page.set_viewport_size({'width':width,'height':height})
+                        assert page.evaluate('document.documentElement.scrollWidth<=innerWidth')
+                        for label, href in [('Join a live event','/play'),('Pair a screen','/player/'),('MIXX access','https://bourbongames.com/access')]:
+                            link=page.locator('.access-links').get_by_role('link',name=label,exact=True)
+                            expect(link).to_have_attribute('href',href)
+                            assert link.bounding_box()['height']>=44
+                    page.get_by_role('link',name='Join a live event',exact=True).click()
+                    expect(page.get_by_label('Live event code',exact=True)).to_be_visible()
+                    expect(page.get_by_role('link',name='Venue sign in',exact=True)).to_have_attribute('href','/')
+                    page.get_by_role('link',name='Venue sign in',exact=True).click()
+                    expect(page.get_by_role('heading',name='Venue sign in',exact=True)).to_be_visible()
+                    passed('WAVE opens at Venue sign in and clearly routes event guests, screen pairing and MIXX access at four phone widths')
+                    page.set_viewport_size({'width':1440,'height':1120})
+                    page.get_by_role('button', name='Create a venue', exact=True).click()
                     page.locator('input[name="name"]').fill('Jordan')
                     page.locator('input[name="venueName"]').fill('Oak & Ember QA')
-                    page.locator('input[name="email"]').fill('native-' + uuid.uuid4().hex[:10] + '@example.test')
+                    venue_email='native-' + uuid.uuid4().hex[:10] + '@example.test'
+                    page.locator('input[name="email"]').fill(venue_email)
                     page.locator('input[name="password"]').fill('native-browser-test-password-2026')
                     page.locator('[data-form="auth"] button[type=submit]').click()
                     expect(page.get_by_role('heading', name='Screens', exact=True)).to_be_visible()
+                    page.locator('.nav-footer [data-action="logout"]').click()
+                    expect(page.get_by_role('heading',name='Venue sign in',exact=True)).to_be_visible()
+                    expect(page.locator('input[name="name"]')).to_have_count(0)
+                    page.get_by_label('Venue account email',exact=True).fill(venue_email)
+                    page.get_by_label('Venue account password',exact=True).fill('native-browser-test-password-2026')
+                    page.get_by_role('button',name='Sign in to venue',exact=True).click()
+                    expect(page.get_by_role('heading',name='Screens',exact=True)).to_be_visible()
+                    passed('Creating a venue remains explicit and Sign out returns to the existing-account sign-in form')
                     for primary in ['home','mixx','games']:
                         expect(page.locator(f'[data-page="{primary}"]').first).to_be_visible()
                     assert page.locator('[data-stream-settings]').count() == 1

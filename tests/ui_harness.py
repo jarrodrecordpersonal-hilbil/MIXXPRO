@@ -74,6 +74,7 @@ with sync_playwright() as p:
     page=mount(browser)
     page.wait_for_selector('[data-form="auth"]')
     snapshot(page,'signup-desktop.png')
+    page.get_by_role('button', name='Create a venue', exact=True).click()
     page.locator('input[name="name"]').fill('Jordan')
     page.locator('input[name="venueName"]').fill('Oak & Ember')
     page.locator('input[name="email"]').fill(email)

@@ -90,7 +90,7 @@ def game_checks(browser, owner, player, base, headers, database, out, passed, wa
             expect(page.get_by_role('heading', name='Join the tasting')).to_be_visible()
             if name == 'Home Taylor':
                 page.locator('#resume summary').click()
-                page.get_by_label('Resume code', exact=True).fill('INVALID-RESUME')
+                page.get_by_label('Player resume code', exact=True).fill('INVALID-RESUME')
                 page.get_by_role('button', name='Resume my game', exact=True).click()
                 expect(page.locator('#feedback')).to_contain_text('invalid or expired')
             page.locator('#join-form input[name="name"]').fill(name)

@@ -84,7 +84,7 @@ function renderAccount(data){
  if(accountUserId!==a.userId){$('account-games').textContent='';$('link-code').textContent='';accountUserId=a.userId;}
  $('account-panel').classList.toggle('hidden',!a.enabled);
  $('account-entry').classList.toggle('hidden',!!a.signedIn);$('account-signed').classList.toggle('hidden',!a.signedIn);
- $('account-summary').textContent=a.linked?'Your player account':'Keep your game';
+ $('account-summary').textContent=a.linked?'Your WAVE player account':'Save with a WAVE account';
  $('account-status').textContent=a.signedIn?`${a.email} · ${a.linked?'This player and its picks are saved to your account.':a.profile?'Save this player to keep its picks, or join the event with your account.':'Choose a public player name to start.'}`:'';
  $('profile-form').classList.toggle('hidden',!a.signedIn||!!a.profile);
  $('account-save').classList.toggle('hidden',!a.profile||!data.participant||a.linked);
@@ -129,8 +129,8 @@ $('matchups').addEventListener('click',event=>{
 });
 $('join-form').onsubmit=event=>{event.preventDefault();const f=new FormData(event.target);void mutate('/join',{name:f.get('name'),locationKind:venueCode?'venue':'home',...(venueCode?{venueCode}:{})},'You’re in. Your picks stay with this player on this browser.');};
 $('resume-form').onsubmit=event=>{event.preventDefault();void mutate('/resume',{code:new FormData(event.target).get('code')},'Your player and saved picks are restored.');};
-$('link-device').onclick=async()=>{const result=await mutate('/link-device',{},'Resume code created.');if(result)$('link-code').textContent=result.code+' · one use · valid for 10 minutes';};
-$('account-mode').onchange=()=>{const create=$('account-mode').value==='register';$('account-name-field').classList.toggle('hidden',!create);$('account-name').required=create;$('account-password').minLength=create?12:1;$('account-password').autocomplete=create?'new-password':'current-password';$('account-submit').textContent=create?'Create account':'Sign in';if(create&&!$('account-name').value)$('account-name').value=state?.participant?.display_name||'';};
+$('link-device').onclick=async()=>{const result=await mutate('/link-device',{},'Player resume code created.');if(result)$('link-code').textContent=result.code+' · one use · valid for 10 minutes';};
+$('account-mode').onchange=()=>{const create=$('account-mode').value==='register';$('account-name-field').classList.toggle('hidden',!create);$('account-name').required=create;$('account-password').minLength=create?12:1;$('account-password').autocomplete=create?'new-password':'current-password';$('account-submit').textContent=create?'Create WAVE account':'Sign in to WAVE';if(create&&!$('account-name').value)$('account-name').value=state?.participant?.display_name||'';};
 $('account-form').onsubmit=async event=>{event.preventDefault();const create=$('account-mode').value==='register';try{await mutate('/api/public/game-account/'+(create?'register':'login'),Object.fromEntries(new FormData(event.target)),create?'Account created. Save this player to keep its picks.':'Signed in. Your saved player is restored when you already joined this event.');}finally{$('account-password').value='';}};
 $('profile-form').onsubmit=event=>{event.preventDefault();void mutate('/api/public/game-account/profile',Object.fromEntries(new FormData(event.target)),'Player profile created. Save this player to keep its picks.');};
 $('account-save').onclick=()=>void mutate('/save-account',{},'Player saved. Sign in on any device to restore these picks.');

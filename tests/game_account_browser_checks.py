@@ -50,9 +50,9 @@ def account_game_checks(browser, owner, player, base, headers, database, out, pa
             participant_id = context.request.get(base + '/api/public/games/ACCOUNTQA').json()['participant']['id']
             page.locator('#account-summary').click()
             page.locator('#account-mode').select_option('register')
-            page.get_by_label('Account email', exact=True).fill(f'store-player-{index}@example.test')
-            page.get_by_label('Account password', exact=True).fill(password)
-            page.get_by_role('button', name='Create account', exact=True).click()
+            page.get_by_label('WAVE account email', exact=True).fill(f'store-player-{index}@example.test')
+            page.get_by_label('WAVE account password', exact=True).fill(password)
+            page.get_by_role('button', name='Create WAVE account', exact=True).click()
             expect(page.locator('#account-status')).to_contain_text(f'store-player-{index}@example.test')
             page.get_by_role('button', name='Save this player to my account', exact=True).click()
             expect(page.locator('#account-status')).to_contain_text('picks are saved')
@@ -76,9 +76,9 @@ def account_game_checks(browser, owner, player, base, headers, database, out, pa
         remote.on('pageerror', lambda error: errors.append(str(error)))
         remote.goto(base + '/games/ACCOUNTQA')
         remote.locator('#account-summary').click()
-        remote.get_by_label('Account email', exact=True).fill('store-player-0@example.test')
-        remote.get_by_label('Account password', exact=True).fill(password)
-        remote.get_by_role('button', name='Sign in', exact=True).click()
+        remote.get_by_label('WAVE account email', exact=True).fill('store-player-0@example.test')
+        remote.get_by_label('WAVE account password', exact=True).fill(password)
+        remote.get_by_role('button', name='Sign in to WAVE', exact=True).click()
         expect(remote.locator('#my-team')).to_contain_text('Your store:')
         assert remote_context.request.get(base + '/api/public/games/ACCOUNTQA').json()['participant']['id'] == participant_id
         with sqlite3.connect(database) as db:
@@ -130,10 +130,10 @@ def account_game_checks(browser, owner, player, base, headers, database, out, pa
         expect(first.locator('#join')).to_be_visible()
         assert first.locator('[data-pick]').count() == 0
         assert first_context.request.get(base + '/api/public/games/ACCOUNTQA').json()['predictions'] == []
-        first.get_by_label('Account email', exact=True).fill('store-player-0@example.test')
-        first.get_by_label('Account password', exact=True).fill(password)
+        first.get_by_label('WAVE account email', exact=True).fill('store-player-0@example.test')
+        first.get_by_label('WAVE account password', exact=True).fill(password)
         first.locator('#account-mode').select_option('login')
-        first.get_by_role('button', name='Sign in', exact=True).click()
+        first.get_by_role('button', name='Sign in to WAVE', exact=True).click()
         expect(first.locator('#my-score')).to_have_text('1 pts')
         expect(first.locator('#my-team')).to_contain_text('Roster locked.')
         first.locator('#account-signed details summary').click()

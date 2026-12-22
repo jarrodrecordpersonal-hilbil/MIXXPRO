@@ -29,7 +29,7 @@ with tempfile.TemporaryDirectory(prefix='mixxpro-activation-') as temp:
                 if os.environ.get('CHROMIUM'):options['executable_path']=os.environ['CHROMIUM']
                 browser=p.chromium.launch(**options);context=browser.new_context(viewport={'width':1440,'height':1050});page=context.new_page();page.on('pageerror',lambda e:errors.append(str(e)))
                 try:
-                    page.goto(BASE);page.locator('input[name="name"]').fill('Jordan');page.locator('input[name="venueName"]').fill('Oak & Ember');page.locator('input[name="email"]').fill('activation-'+uuid.uuid4().hex[:8]+'@example.test');page.locator('input[name="password"]').fill('test-activation-password-2026');page.locator('[data-form="auth"] button[type=submit]').click()
+                    page.goto(BASE);page.get_by_role('button', name='Create a venue', exact=True).click();page.locator('input[name="name"]').fill('Jordan');page.locator('input[name="venueName"]').fill('Oak & Ember');page.locator('input[name="email"]').fill('activation-'+uuid.uuid4().hex[:8]+'@example.test');page.locator('input[name="password"]').fill('test-activation-password-2026');page.locator('[data-form="auth"] button[type=submit]').click()
                     settings=page.locator('nav [data-stream-settings]');expect(settings.locator('summary')).to_be_visible()
                     if not settings.evaluate('(el)=>el.open'):settings.locator('summary').click()
                     pilot_checks(page,context,BASE,database,OUT,passed)
