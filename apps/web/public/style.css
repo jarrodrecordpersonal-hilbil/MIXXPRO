@@ -103,3 +103,25 @@ input:not([type=checkbox],[type=radio],[type=color]),select,textarea{background:
 .public-discovery #shop-section .check{font-size:14px;line-height:1.6;min-height:44px}
 .public-discovery .form-error{margin-top:14px;overflow-wrap:anywhere}
 @media(max-width:360px){.public-page{padding:18px 12px calc(18px + env(safe-area-inset-bottom))}.public-page .public-discovery{padding:22px}.public-page .wordmark{margin-bottom:18px}}
+
+/* Phone operators need room for the keyboard and the bottom home indicator. */
+@media (max-width: 650px) {
+  html { scroll-padding-block: 16px calc(16px + env(safe-area-inset-bottom, 0px)); }
+  body { padding-inline: env(safe-area-inset-left,0px) env(safe-area-inset-right,0px); }
+  .shell .main { padding-bottom: calc(32px + env(safe-area-inset-bottom, 0px)); }
+  .shell .sidebar { padding-top: calc(18px + env(safe-area-inset-top, 0px)); }
+  input:not([type=checkbox],[type=radio],[type=color],[type=range]), textarea, select {
+    font-size: 16px;
+    min-height: 44px;
+    scroll-margin-block: 12px;
+  }
+  .btn.small, .console-heading .btn, .playback-controls .btn,
+  .player-controls .btn, .console-unavailable summary, .player-audio-remote input[type=range] {
+    min-height: 44px;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  .btn.small { min-width: 44px; font-size: 14px; }
+  .dialog-head button { flex: 0 0 44px; width: 44px; height: 44px; }
+  .player-controls, .console-heading { flex-wrap: wrap; }
+}
