@@ -27,6 +27,111 @@ const id=()=>crypto.randomUUID();
 const types=['golf','bourbon-bar','cigar','steakhouse','other'];
 const DEFAULT_MIX={mode:'single',worlds:{golf:'normal'},subcategories:{},minutes:180,seed:1};
 const escape=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+// One admission per host. MIXX Beta confirms the browser's random challenge;
+// the password and all existing product identities remain on their own hosts.
+async function mixxAdmission(request, env, issueLocalSession) {
+  const url = new URL(request.url);
+  const root = 'https://mixxbeta.com/beta/';
+  const finish = '/__mixx/return';
+  const allowed = String(env.MIXX_GATE_HOSTS || '').split(',').filter(Boolean);
+  const headers = () => new Headers({'Cache-Control':'private, no-store', 'Referrer-Policy':'no-referrer',
+    'X-Content-Type-Options':'nosniff', 'X-Robots-Tag':'noindex, nofollow'});
+  const failed = (status=401) => new Response(status === 503 ? 'Beta access is temporarily unavailable.' : 'Please open MIXX Beta to continue.',{status,headers:headers()});
+  const redirect = (to,cookies=[]) => {
+    const h = headers();
+    h.set('Location',to);
+    for(const cookie of cookies) h.append('Set-Cookie',cookie);
+    return new Response(null,{status:303,headers:h});
+  };
+  if(!allowed.length || typeof env.MIXX_GATE_KEY !== 'string' || env.MIXX_GATE_KEY.length < 32) return failed(503);
+  const read = request.method === 'GET' || request.method === 'HEAD';
+  if(url.protocol !== 'https:' || !allowed.includes(url.host)) {
+    if(!read) return failed();
+    return redirect('https://' + allowed[0] + url.pathname + url.search);
+  }
+  const host = url.host;
+  const now = Math.floor(Date.now()/1000);
+  const encoder = new TextEncoder();
+  const key = await crypto.subtle.importKey('raw', encoder.encode(env.MIXX_GATE_KEY), {name:'HMAC', hash:'SHA-256'}, false, ['sign','verify']);
+  const hex = bytes => Array.from(new Uint8Array(bytes), b=>b.toString(16).padStart(2,'0')).join('');
+  const sign = async text => hex(await crypto.subtle.sign('HMAC',key,encoder.encode(text)));
+  const verify = (sig,text) => /^[a-f0-9]{64}$/.test(sig || '') && crypto.subtle.verify('HMAC',key,Uint8Array.from(sig.match(/../g),s=>parseInt(s,16)),encoder.encode(text));
+  const cookie = name => {
+    const values = (request.headers.get('Cookie')||'').split(';').map(s=>s.trim()).filter(s=>s.startsWith(name+'='));
+    return values.length===1 ? values[0].slice(name.length+1) : '';
+  };
+  const set = (name,value,age) => name+'='+value+'; Path=/; Max-Age='+age+'; HttpOnly; Secure; SameSite=Lax';
+  const local = '__Host-mixx-access';
+  const pending = '__Host-mixx-start-';
+  const lifetime = 8*60*60;
+  const challenge = async value => hex(await crypto.subtle.digest('SHA-256',encoder.encode(value)));
+  if(url.pathname === finish) {
+    if(request.method!=='GET') return failed();
+    const state = url.searchParams.get('state'), until = Number(url.searchParams.get('until')), proof = url.searchParams.get('proof');
+    if(!/^[a-f0-9]{64}$/.test(state||'') || !Number.isSafeInteger(until) || until<=now || until>now+120) return failed();
+    const name = pending+state.slice(0,16), record = cookie(name);
+    if(!record || (await challenge(record))!==state || !await verify(proof,'beta-v1|'+host+'|'+state+'|'+until)) return failed();
+    let to;
+    try { to=decodeURIComponent(record.slice(65)); } catch { return failed(); }
+    if(!/^\/(?![\/\\])/.test(to) || /[\u0000-\u001f\u007f]/.test(to) || new URL(to,url.origin).origin!==url.origin) return failed();
+    const expires = now+lifetime;
+    const grant = issueLocalSession ? await issueLocalSession() :
+      set(local,expires+'.'+await sign('visit-v1|'+host+'|'+expires+'|'+state)+'.'+state,lifetime);
+    return redirect(to,[set(name,'',0),grant]);
+  }
+  if(!issueLocalSession) {
+    const parts = cookie(local).split('.');
+    const expires = Number(parts[0]);
+    if(parts.length===3 && Number.isSafeInteger(expires) && expires>now && expires<=now+lifetime &&
+       /^[a-f0-9]{64}$/.test(parts[2]) && await verify(parts[1],'visit-v1|'+host+'|'+expires+'|'+parts[2])) return null;
+  }
+  if(!read || url.pathname.startsWith('/api/') || (request.headers.get('Sec-Fetch-Dest') && !['document','iframe'].includes(request.headers.get('Sec-Fetch-Dest')))) return failed();
+  const target = encodeURIComponent(url.pathname+url.search);
+  if(target.length>3500) return failed(400);
+  const record = hex(crypto.getRandomValues(new Uint8Array(32)))+'.'+target;
+  const state = await challenge(record);
+  return redirect(root+'?app='+encodeURIComponent(host)+'&state='+state,[set(pending+state.slice(0,16),record,900)]);
+}
+
+// Render terminates HTTPS. The canonical origin is the same one used by the
+// existing Google callback and mutation checks. The pilot alias may redirect
+// venue documents here, but it must keep serving its own registered displays.
+async function venueAdmission(req,res,url,config){
+  const origin = new URL(config.APP_ORIGIN);
+  const host = (req.headers.host || '').toLowerCase().replace(/:443$/,'');
+  const hosts = String(config.MIXX_GATE_HOSTS || '').split(',').map(s=>s.trim());
+  if (origin.protocol !== 'https:' || !hosts.includes(origin.host)) {
+    fail(503,'Beta access is temporarily unavailable.');
+  }
+  if (host !== origin.host) {
+    if (url.pathname === '/__mixx/return') fail(400,'Open MIXX Beta to continue.');
+    // No fragment in Location: the browser keeps #watch or the scanned QR
+    // fragment throughout the redirect chain, outside server query strings.
+    res.writeHead(303,{'Location':origin.origin+url.pathname+url.search,'Cache-Control':'private, no-store'});
+    res.end();
+    return true;
+  }
+  const request = new Request(origin.origin+url.pathname+url.search,{
+    method:req.method,
+    headers:{Cookie:req.headers.cookie||'','Sec-Fetch-Dest':req.headers['sec-fetch-dest']||''}
+  });
+  const response = await mixxAdmission(request,{
+    MIXX_GATE_HOSTS:origin.host, MIXX_GATE_KEY:config.MIXX_GATE_KEY
+  });
+  if (!response) return false;
+  for (const [name,value] of response.headers) {
+    if (name !== 'set-cookie') res.setHeader(name,value);
+  }
+  // A successful callback clears its pending challenge and sets the grant.
+  // Node must send those as two Set-Cookie fields, never a comma-joined value.
+  const cookies = response.headers.getSetCookie();
+  if (cookies.length) res.setHeader('Set-Cookie',cookies);
+  res.writeHead(response.status);
+  res.end(req.method==='HEAD' ? undefined : await response.text());
+  return true;
+}
+
 export function configuration(env=process.env){
   const c={...env,APP_ORIGIN:env.APP_ORIGIN||'http://localhost:3000',DB_PATH:env.DB_PATH||resolve(ROOT,'data/mixxpro.sqlite'),DEMO_MODE:env.DEMO_MODE==='true',GAME_ACCOUNTS_ENABLED:env.DEMO_MODE==='true'||env.GAME_ACCOUNTS_ENABLED==='true',PRODUCTION:env.NODE_ENV==='production',SIGNUPS_ENABLED:env.SIGNUPS_ENABLED==='true'||(env.NODE_ENV!=='production'&&env.SIGNUPS_ENABLED!=='false'),FREE_TV_LIMIT:Number(env.FREE_TV_LIMIT||5),COMMISSION_BPS:Number(env.COMMISSION_BPS||0)};
   if(c.PRODUCTION&&(!c.APP_SECRET||c.APP_SECRET.length<32||!c.APP_ORIGIN.startsWith('https://')||c.DEMO_MODE))throw Error('Production requires HTTPS APP_ORIGIN, APP_SECRET (32+ characters), and DEMO_MODE=false.');
@@ -150,9 +255,14 @@ export function createApplication(options={}){
       }
       const files={'/tv':'apps/web/public/watch-tv.html','/tv/':'apps/web/public/watch-tv.html','/watch-tv.mjs':'apps/web/public/watch-tv.mjs','/shared/map-experience.mjs':'apps/web/shared/map-experience.mjs','/game-continuation.mjs':'apps/web/public/game-continuation.mjs','/screen-console.mjs':'apps/web/public/screen-console.mjs','/venue-setup.mjs':'apps/web/public/venue-setup.mjs','/venue-setup.css':'apps/web/public/venue-setup.css','/ui-updates.mjs':'apps/web/public/ui-updates.mjs','/schedules.mjs':'apps/web/public/schedules.mjs','/schedules.css':'apps/web/public/schedules.css','/game-preview.mjs':'apps/web/public/game-preview.mjs','/billboards.mjs':'apps/web/public/billboards.mjs','/billboards.css':'apps/web/public/billboards.css','/player/billboards.mjs':'apps/player/public/billboards.mjs','/player/billboards.css':'apps/player/public/billboards.css','/player/games.css':'apps/player/public/games.css','/games.css':'apps/web/public/games.css','/game-host.mjs':'apps/web/public/game-host.mjs','/game-host.css':'apps/web/public/game-host.css','/curator-environments.mjs':'apps/web/public/curator-environments.mjs','/polish.mjs':'apps/web/public/polish.mjs','/venue-streamline.mjs':'apps/web/public/venue-streamline.mjs','/venue-streamline.css':'apps/web/public/venue-streamline.css','/playback-controls.mjs':'apps/web/public/playback-controls.mjs','/screens':'apps/web/screens/index.html','/screens/app.mjs':'apps/web/screens/app.mjs','/screens/handoff.mjs':'apps/web/screens/handoff.mjs','/screens/style.css':'apps/web/screens/style.css','/screens-link.mjs':'apps/web/screens/link.mjs','/app.mjs':'apps/web/public/app.mjs','/style.css':'apps/web/public/style.css','/player/player.mjs':'apps/player/public/player.mjs','/player/offline.mjs':'apps/player/public/offline.mjs','/player/event-outbox.mjs':'apps/player/public/event-outbox.mjs','/player/startup.mjs':'apps/player/public/startup.mjs','/player/sw.js':'apps/player/public/sw.js','/player/manifest.webmanifest':'apps/player/public/manifest.webmanifest','/shared/domain.mjs':'packages/domain/src/runtime.mjs','/icon.svg':'apps/web/public/icon.svg','/mixxplay-logo.svg':'apps/web/public/mixxplay-logo.svg','/bourbon-games-logo.svg':'apps/web/public/bourbon-games-logo.svg','/whiskey-draft-logo.svg':'apps/web/public/whiskey-draft-logo.svg','/public.mjs':'apps/web/public/public.mjs','/games.mjs':'apps/web/public/games.mjs','/play.mjs':'apps/web/public/play.mjs','/play.css':'apps/web/public/play.css'};
       const file=files[path]||(path==='/play'||path==='/play/'?'apps/web/public/play.html':path==='/player'||path==='/player/'?'apps/player/public/index.html':/^\/r\/[A-Za-z0-9_-]+$/.test(path)?'apps/web/public/public.html':/^\/games\/[A-Za-z0-9_-]+$/.test(path)?'apps/web/public/games.html':path==='/'||['/mixx','/tvs','/themes','/revenue','/admin','/brands','/billing','/schedule','/commerce'].includes(path)?'apps/web/public/index.html':null);
+      // This web entrance grants no product role. Auth, device, guest QR,
+      // health and media endpoints retain their existing independent checks.
+      const gated=config.PRODUCTION && (config.MIXX_GATE_HOSTS!==undefined || config.MIXX_GATE_KEY!==undefined) &&
+        (path==='/__mixx/return'||file==='apps/web/public/index.html'||file==='apps/web/screens/index.html');
+      if(gated && await venueAdmission(req,res,url,config))return;
       if(!file)fail(404,'Page not found.');
       const mime={'.html':'text/html; charset=utf-8','.mjs':'text/javascript; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.svg':'image/svg+xml','.webmanifest':'application/manifest+json'};
-      res.writeHead(200,{'Content-Type':mime[extname(file)]||'text/plain','Cache-Control':'no-cache'});if(method==='HEAD')return res.end();const content=readFileSync(resolve(ROOT,file));return res.end(file==='apps/web/public/index.html'?content.toString().replace('</head>',`<meta name="mixxwave-ui-version" content="${uiVersion}"></head>`):content);
+      res.writeHead(200,{'Content-Type':mime[extname(file)]||'text/plain','Cache-Control':gated?'private, no-store':'no-cache'});if(method==='HEAD')return res.end();const content=readFileSync(resolve(ROOT,file));return res.end(file==='apps/web/public/index.html'?content.toString().replace('</head>',`<meta name="mixxwave-ui-version" content="${uiVersion}"></head>`):content);
     }catch(e){
       if(res.headersSent){res.end();return;}
       if(!e.status)console.error('Request failed:',e.message);
