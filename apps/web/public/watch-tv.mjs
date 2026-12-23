@@ -39,6 +39,7 @@ async function post(path,body){
 function announceTestCode(screenCode){
   const match=/^#test=([0-9a-f-]{36})$/i.exec(location.hash);
   if(!match||!('BroadcastChannel' in window))return;
+  find('.scan').textContent='Return to the first tab and choose Start TV.';
   try{
     const channel=new BroadcastChannel('mixxwave-tv-'+match[1]);
     try{channel.postMessage(screenCode);}finally{channel.close();}
@@ -56,7 +57,7 @@ function noticeText(message,canRetry=true){
 
 function showQr(visible){
   qr.hidden=find('.scan').hidden=!visible;
-  find('.fallback span').textContent=visible?'Or open':'On your phone, open';
+  find('.fallback span').textContent=visible?'Or use this code at':'On your phone, enter this code at';
 }
 qr.onerror=()=>showQr(false);
 

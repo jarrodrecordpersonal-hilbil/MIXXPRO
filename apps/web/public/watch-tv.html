@@ -26,9 +26,9 @@
     .logo { display:flex; align-items:center; font-size:clamp(26px,3vw,82px); font-weight:850; letter-spacing:-.065em; line-height:1 }
     .logo span { color:var(--mint); font-weight:500 }
     .logo svg { width:1.15em; margin-right:.3em; color:var(--mint) }
-    .prompt { display:flex; align-items:center; justify-content:center; gap:7vw; align-self:center }
+    .prompt { display:flex; align-items:center; justify-content:center; align-self:center }
     .qr {
-      display:block; width:clamp(190px,min(30vw,50vh),1024px); aspect-ratio:1; border-radius:6%;
+      display:block; width:clamp(190px,min(30vw,50vh),1024px); aspect-ratio:1; border-radius:6%; margin-right:7vw;
       background:white; box-shadow:0 0 0 .65vw #cefff313,0 20px 66px #0003;
     }
     h1,p { margin:0 }
@@ -43,8 +43,8 @@
     }
     .notice { align-self:center; text-align:center; max-width:32em; margin:auto; font-size:clamp(21px,2.6vw,64px); text-wrap:balance }
     footer, .expand { font-size:clamp(15px,1.34vw,38px); color:var(--soft) }
-    .timer { display:flex; align-items:center; gap:.5em; font-variant-numeric:tabular-nums }
-    .timer:before { content:""; width:.5em; height:.5em; background:var(--mint); border-radius:100% }
+    .timer { display:flex; align-items:center; font-variant-numeric:tabular-nums }
+    .timer:before { content:""; width:.5em; height:.5em; margin-right:.5em; background:var(--mint); border-radius:100% }
     a,button { display:inline-flex; align-items:center; justify-content:center; min-height:44px; color:#f8fffd; font:inherit; cursor:pointer }
     button { border:none; border-radius:99px; padding:.5em 1em; background:var(--mint); color:#082823; font-weight:700 }
     .expand { gap:.5em; border:1px solid #bcf7df40; background:#0a2c2a; font-weight:550 }
@@ -54,8 +54,8 @@
     button:focus-visible,a:focus-visible { outline:3px solid #fff; outline-offset:5px }
     @media (max-width:740px) and (orientation:portrait), (max-aspect-ratio:4/5) {
       .display { padding: max(19px,env(safe-area-inset-top)) 5vw max(13px,env(safe-area-inset-bottom)); gap:16px }
-      .prompt { flex-direction:column; gap:clamp(21px,4vh,44px); text-align:center }
-      .qr { width:min(62vw,33svh); max-width:350px }
+      .prompt { flex-direction:column; text-align:center }
+      .qr { width:min(62vw,33vh); width:min(62vw,33svh); max-width:350px; margin:0 0 clamp(21px,4vh,44px) }
       h1 { font-size:clamp(28px,7.6vw,54px) }
       .scan { margin:.55em auto 0 }
       .digits { font-size:clamp(44px,15vw,80px) }
@@ -67,8 +67,7 @@
     }
     @media(max-height:490px) and (orientation:landscape) {
       .display { padding:10px 5vw; gap:8px }
-      .prompt { gap:5vw }
-      .qr { width:min(31vw,51vh) }
+      .qr { width:min(31vw,51vh); margin-right:5vw }
       .fallback { margin-top:.6em; font-size:14px }
       h1 { font-size:clamp(22px,4vw,30px) }
       .scan { font-size:15px }
@@ -90,8 +89,8 @@
       <img class="qr" alt="Scan to send MIXXWAVE to this screen" hidden>
       <div>
         <h1>Play on this screen</h1>
-        <p class="scan">Scan with your phone to choose a channel.</p>
-        <p class="fallback"><span>Or open</span> <strong>mixxwave.com/#watch</strong> and enter</p>
+        <p class="scan">Scan with your phone to pick a feed.</p>
+        <p class="fallback"><span>Or use this code at</span> <strong>mixxwave.com/#watch</strong></p>
         <div class="digits" data-screen-code aria-live="polite"></div>
       </div>
     </section>
