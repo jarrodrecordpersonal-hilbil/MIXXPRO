@@ -17,7 +17,11 @@ npm start
 # Open http://localhost:3000/player/ in a second browser or HDMI-connected device.
 ```
 
-Create a venue account. On the TV open `/player/`. In the dashboard choose **Screens → Add screen** and enter its six-digit code. Select that screen, choose a channel with available videos, and press **Play**. Use a common HTTPS hostname for actual separate devices; `localhost` on another TV points to that TV, not your computer.
+Open `/player/` on the TV or its HDMI-connected browser. Scan its QR code with a phone and sign in as a venue owner or manager. For manual entry, open **Screens** and enter the six digits on the TV. Choose **Add screen** if another TV is already paired.
+
+Check the venue, screen name and starting channel on that page. Tap **Connect & play**. The new TV starts with that channel or the saved venue mix, subject to active schedules. Other screens keep their settings. If no videos are ready, **Connect screen** pairs the TV so you can choose content later. Keep the player open and use **Enable playback** if the TV prompts you. **Playing** appears only after the player confirms playback.
+
+The QR opens `/#pair=NNNNNN` on the configured app origin. It fills the code and still requires confirmation. Codes expire after ten minutes. For separate devices, configure the shared HTTPS hostname in `APP_ORIGIN`. A localhost link only works on the machine running the server.
 
 The operator interface uses **Screens**, **Content**, and **Live events** as its primary navigation. Schedules, screen management, venue offers, reports, and network administration remain under **Settings**. Playback commands target one selected screen by default. A received command and actual playback are displayed separately; only a connected screen reporting playback is shown as Playing. Content availability respects publication, readiness, rights, plan, and topic restrictions. Scheduled or assigned programs remain explicit overrides. Remove saved setup returns only the selected screen to manual channel choice; saved definitions and schedules stay in place. Empty channels are collapsed, and the primary Play action stays visible on phone screens.
 

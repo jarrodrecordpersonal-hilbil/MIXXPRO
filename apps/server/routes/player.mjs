@@ -1,6 +1,7 @@
 import {billboardFor} from '../billboards.mjs';
 import {scoreRows,teamRows,teamRules} from '../game-standings.mjs';
 import {ingestPlaybackEvents} from '../playback-events.mjs';
+import {programmingLibrary} from '../programming.mjs';
 /** Player API routes. Authorization remains inside every scoped operation. */
 export async function playerRoutes(context){
   const {req,res,path,method,url,ip,b,raw,db,config,json,audit,transaction,readSession,requireSession,access,admin,device,getVenue,schedulesFor,tvRows,issueSession,createVenue,enqueue,summarize,effective,manifest,billing,id,now,types,DEFAULT_MIX,parse,escape,token,hash,mac,equal,passwordHash,verifyPassword,verifyHook,rateLimit,fail,text,integer,choice,mixDefinition,WORLDS,THEMES,hardwareEligible,commission,bunnyUrl,bunnyList,bunnyVideo,r2UploadUrl,destinationUrl,qrSvg}=context;
@@ -8,8 +9,15 @@ export async function playerRoutes(context){
         rateLimit(db,`pair-create:${ip}`,20,3600000);const pairing=id(),poll=token(32),credential=token(32);
         let code;do{code=String(crypto.getRandomValues(new Uint32Array(1))[0]%1000000).padStart(6,'0');}while(db.get('SELECT id FROM pairings WHERE code=?',code));
         db.run('DELETE FROM pairings WHERE expires_at<? AND claimed_at IS NULL',now());
-        db.run('INSERT INTO pairings(id,code,poll_hash,device_token_hash,expires_at) VALUES(?,?,?,?,?)',pairing,code,hash(poll),hash(credential),now()+600000);
-        return json(res,201,{id:pairing,code,pollToken:poll,deviceToken:credential,expiresAt:now()+600000});
+        const expiresAt=now()+600000;
+        db.run('INSERT INTO pairings(id,code,poll_hash,device_token_hash,expires_at) VALUES(?,?,?,?,?)',pairing,code,hash(poll),hash(credential),expiresAt);
+        // The fragment only prefills the visible code. A venue operator must still claim it.
+        let setupQr='';
+        try{
+          const svg=qrSvg(`${config.APP_ORIGIN.replace(/\/$/,'')}/#pair=${code}`).replace('Venue QR code','Pair this screen');
+          setupQr='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svg);
+        }catch{/* Long origins can exceed the QR encoder's capacity. Manual pairing remains available. */}
+        return json(res,201,{id:pairing,code,pollToken:poll,deviceToken:credential,expiresAt,setupQr});
       }
       if(method==='GET'&&path.startsWith('/api/player/pair/')){
         const p=db.get('SELECT * FROM pairings WHERE id=?',path.split('/').at(-1));
@@ -22,7 +30,17 @@ export async function playerRoutes(context){
         const tvId=transaction(()=>{
           const p=db.get('SELECT * FROM pairings WHERE code=? AND claimed_at IS NULL AND expires_at>?',code,now());if(!p)fail(400,'That code is invalid, expired, or already used.');
           if(tvRows(venue.id).length>=(venue.plan==='free'?config.FREE_TV_LIMIT:venue.seats))fail(409,'Your plan has no available TV seats. Update your subscription first.');
-          const tvId=id();db.run('INSERT INTO tvs(id,venue_id,name,group_name,token_hash,created_at) VALUES(?,?,?,?,?,?)',tvId,venue.id,name,group,p.device_token_hash,now());
+          // Set the first channel atomically so the player never starts on the wrong default.
+          const channelId=text(b.channelId,'Channel',40,true);
+          let mix=null;
+          if(channelId){
+            const library=programmingLibrary(db,venue,{demo:config.DEMO_MODE,now:now()});
+            if(!library.worlds.some(world=>world.id===channelId&&world.availableCount>0)){
+              fail(400,'This channel has no available videos. Choose another channel or refresh.');
+            }
+            mix=JSON.stringify({...DEFAULT_MIX,worlds:{[channelId]:'normal'},subcategories:{}});
+          }
+          const tvId=id();db.run('INSERT INTO tvs(id,venue_id,name,group_name,token_hash,mix,created_at) VALUES(?,?,?,?,?,?,?)',tvId,venue.id,name,group,p.device_token_hash,mix,now());
           db.run('UPDATE pairings SET tv_id=?,claimed_at=? WHERE id=? AND claimed_at IS NULL',tvId,now(),p.id);return tvId;
         });audit(user.id,venue.id,'tv.paired',{tvId});return json(res,201,{tvId});
       }

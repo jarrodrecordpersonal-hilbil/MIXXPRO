@@ -1,13 +1,37 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#151719"><title>MIXXWAVE TV Player</title><link rel="stylesheet" href="/style.css"><link rel="icon" href="/icon.svg"><link rel="manifest" href="/player/manifest.webmanifest"><style>
 .player-body{--accent:#32c287;--surface:#202427;--text:#f7f8f8;--muted:#adb5b8;background:#151719;color:#f7f8f8}
-.player-body .pair-screen{background:#151719;min-height:100dvh;height:100dvh;overflow-y:auto;padding:clamp(20px,3vw,40px)}
-.player-body .pair-screen section{width:min(100%,620px)}
-.player-body .pair-screen img{filter:grayscale(1);margin-bottom:12px}
-.player-body .pair-screen .eyebrow{color:#adb5b8;letter-spacing:.12em}
-.player-body .pair-screen h1{font-size:clamp(30px,4vw,52px);color:#f7f8f8;margin:8px 0 16px;letter-spacing:-.04em}
-.player-body .pair-screen p,.player-body .pair-screen .steps{color:#adb5b8}
-.player-body .pair-code{color:#f7f8f8;background:#202427;border:1px solid #394044;border-radius:16px;letter-spacing:.14em;font-size:clamp(42px,8vw,84px);font-weight:650;line-height:1.2;font-variant-numeric:tabular-nums;margin:20px 0;padding:14px 14px 14px calc(14px + .14em)}
-.player-body .pair-screen .steps{max-width:480px;margin:24px auto;line-height:1.8;font-size:clamp(15px,2vw,18px)}
+.player-body .pair-screen{background:#151719;min-height:100dvh;height:100vh;height:100dvh;overflow:auto;padding:clamp(14px,3vmin,48px);place-items:start center}
+.pair-screen section{width:min(100%,88vw,1160px);margin:auto;min-width:0}
+.pair-brand{display:flex;align-items:center;justify-content:center;font-size:clamp(17px,1.55vw,30px);font-weight:800;letter-spacing:.015em}
+.pair-brand img{width:1.9em;height:1.9em;margin-right:.35em}
+.pair-brand span{color:#55d9a5;font-weight:500}
+.player-body .pair-screen h1{font-size:clamp(29px,4.1vw,72px);color:#f7f8f8;margin:1.8vmin 0 4vmin;letter-spacing:-.04em}
+.player-body .pair-screen p{color:#bfc8cb;margin:0;overflow-wrap:anywhere}
+.pair-options:not([hidden]){display:flex;align-items:center;justify-content:center;font-size:clamp(16px,1.6vw,29px)}
+.pair-options h2{font-size:1.24em;letter-spacing:-.02em}
+.pair-options strong{color:#fff}
+.pair-manual{min-width:0;max-width:24em}
+.pair-scan:not([hidden]){display:flex;align-items:center;flex-direction:column;}
+.pair-scan img{margin:1.6vmin 0;display:block;width:clamp(180px,min(28vw,37vh),455px);aspect-ratio:1;border-radius:5%;background:#fff}
+.pair-divider{margin:0 4vw;display:flex;flex-direction:column;align-items:center;align-self:stretch;font-size:.85em;letter-spacing:.08em;text-transform:uppercase;color:#bfc8cb}
+.pair-divider:before,.pair-divider:after{content:"";flex:1;width:1px;background:#394044}
+.pair-divider:before{margin-bottom:1em}.pair-divider:after{margin-top:1em}
+.pair-scan[hidden]+.pair-divider{display:none}
+.player-body .pair-code{color:#f7f8f8;background:#202427;border:1px solid #394044;border-radius:.22em;letter-spacing:.1em;font-size:clamp(42px,6.4vw,116px);font-weight:650;line-height:1.2;font-variant-numeric:tabular-nums;margin:2.5vmin 0;padding:.2em .16em .2em .26em}
+#pair-status,#pair-help{font-size:clamp(14px,1.25vw,22px)}
+.player-body #pair-status:not(:empty),.player-body #pair-help:not(:empty){margin-top:4vmin}
+.pair-access{display:flex;justify-content:center;flex-wrap:wrap;margin-top:.4em}
+.pair-access a{margin:0 .5em;display:inline-flex;align-items:center;min-height:44px;padding:8px 4px;font-size:clamp(14px,1.05vw,20px);color:#bfc8cb;text-underline-offset:.25em}
+@media(max-width:680px){
+ .pair-screen section{width:100%}
+ .pair-options{flex-direction:column}
+ .pair-divider{margin:1.35vh 0;flex-direction:row;align-self:center;width:min(100%,365px)}
+ .pair-divider:before,.pair-divider:after{height:1px;width:auto}
+ .pair-scan img{width:clamp(148px,23vh,240px)}
+ .player-body .pair-code{max-width:365px;margin:1.4vh auto;font-size:clamp(38px,12vw,60px)}
+ .pair-divider:before{margin:0 1em 0 0}.pair-divider:after{margin:0 0 0 1em}
+ .pair-scan img{margin:.7vh 0}
+}
 .player-body .player-overlay{background:#151719f5;padding:clamp(24px,5vw,64px)}
 .player-body .player-overlay section{width:min(100%,680px)}
 .player-body .player-overlay h2{color:#f7f8f8;font-size:clamp(28px,3.5vw,48px);letter-spacing:-.03em}
@@ -25,6 +49,28 @@
 .player-body button:focus-visible{outline:3px solid #32c287;outline-offset:4px}
 .player-controls{left:24px;right:auto;bottom:24px;z-index:32;opacity:1}
 .local-sound-activation{position:absolute;right:24px;bottom:24px;z-index:32;min-height:48px;box-shadow:0 8px 28px #0007}
-@media(max-width:700px){.player-controls{left:12px;bottom:12px}.local-sound-activation{right:12px;bottom:68px;left:12px;width:calc(100% - 24px)}.player-body .pair-code{letter-spacing:.08em;padding-left:calc(14px + .08em)}}
-.pair-access{display:flex;justify-content:center;gap:16px;flex-wrap:wrap;margin-top:18px}.pair-access a{display:inline-flex;align-items:center;min-height:44px;padding:8px 4px;font-size:14px;color:#cfdbd2}
-</style><link rel="stylesheet" href="/player/games.css"><link rel="stylesheet" href="/player/billboards.css"></head><body class="player-body"><main id="pair" class="pair-screen"><section><img src="/icon.svg" width="55" height="55" alt="MIXXWAVE"><div class="eyebrow">MIXXWAVE</div><h1>Connect this screen.</h1><p id="pair-status">Preparing a secure pairing code…</p><p class="small">Screen pairing code</p><div class="pair-code" id="pair-code" aria-live="polite">······</div><ol class="steps"><li>On your phone or computer, open MIXXWAVE and choose Venue sign in.</li><li>Choose Screens → Add screen.</li><li>Enter the screen pairing code shown here.</li></ol><p id="pair-help" class="small">Screen pairing codes expire after ten minutes.</p><nav class="pair-access" aria-label="MIXX access"><a href="/">Venue sign in</a><a href="https://bourbongames.com/access">MIXX access</a></nav></section></main><main id="stage" class="player-stage hidden"><canvas id="portrait-backdrop" class="portrait-backdrop" width="180" height="320" aria-hidden="true"></canvas><video id="video" playsinline muted autoplay preload="auto"></video><aside id="billboard" class="player-billboard hidden"><div class="billboard-label"><strong id="billboard-mode">VENUE INVITATION</strong><span id="billboard-venue"></span></div><h2 id="billboard-title"></h2><p id="billboard-description"></p><div id="billboard-qr-box" class="billboard-qr-box hidden"><img id="billboard-qr" alt="Scan to open this venue promotion"><div><strong id="billboard-qr-label">Open venue link</strong><span>Open on your phone</span></div></div></aside><div id="player-top" class="player-top">MIXXWAVE</div><div class="player-status" id="player-status" role="status">Connecting…</div><div class="player-qr hidden" id="qr-box" data-invitation-mode="commerce"><div class="invitation-mode" id="qr-mode">VENUE DETAILS</div><img id="qr" alt="Open venue details and availability on your phone"><strong id="qr-label">Details &amp; availability</strong><span>Open on your phone</span></div><div id="promo" class="player-promo hidden"><h2 id="promo-title"></h2><p id="promo-body"></p></div><div id="game-stage" class="game-stage hidden"><section class="game-card"><div class="game-topline"><div class="eyebrow">BOURBON GAMES / ON MIXXWAVE</div><p id="game-connection" role="status" aria-live="polite">Live event</p></div><h1 id="game-name">Proof Trials</h1><div class="game-layout"><div class="game-main"><div class="game-phase-row"><div id="game-phase"></div><div id="game-countdown"></div></div><div id="game-matchups" class="game-matchups"></div></div><aside id="game-qr-box" class="game-qr-box hidden" data-invitation-mode="event"><div class="invitation-mode">LIVE EVENT</div><img id="game-qr" alt="Join this live event on your phone"><strong>Join live event</strong><span>Open on your phone</span></aside></div><p id="game-join" class="game-join"></p><div id="game-leaders" class="game-leaders"></div><div id="game-team-leaders" class="game-team-leaders"></div></section></div><div class="player-controls"><button class="btn secondary" id="fullscreen">Fullscreen</button></div><button class="btn local-sound-activation hidden" id="sound-activate" type="button">Turn on player sound</button><div class="player-overlay" id="overlay"><section><h2 id="overlay-title">Screen connected.</h2><p id="overlay-body">Checking selected content…</p><button class="btn hidden" id="enable">Enable playback</button></section></div></main><script type="module" src="/player/player.mjs?v=10"></script></body></html>
+@media(max-width:700px){.player-controls{left:12px;bottom:12px}.local-sound-activation{right:12px;bottom:68px;left:12px;width:calc(100% - 24px)}}
+</style><link rel="stylesheet" href="/player/games.css"><link rel="stylesheet" href="/player/billboards.css"></head><body class="player-body">
+<main id="pair" class="pair-screen">
+ <section>
+  <div class="pair-brand"><img src="/icon.svg" alt="">MIXX<span>WAVE</span></div>
+  <h1>Connect this screen</h1>
+  <div id="pair-options" class="pair-options" hidden>
+   <div class="pair-scan" id="pair-scan" hidden>
+    <h2>Scan with your phone</h2>
+    <img id="pair-qr" alt="Open MIXXWAVE with this screen’s code filled in">
+    <p>Sign in and confirm this TV.</p>
+   </div>
+   <span class="pair-divider">or</span>
+   <div class="pair-manual">
+    <h2>Enter the code</h2>
+    <div class="pair-code" id="pair-code" aria-live="polite">······</div>
+    <p>Sign in at <strong id="pair-host"></strong>.<br>Open <strong>Screens</strong> and enter this code.<br>For another TV, choose <strong>Add screen</strong>.</p>
+   </div>
+  </div>
+  <p id="pair-status" role="status">Preparing a pairing code…</p>
+  <p id="pair-help"></p>
+  <nav class="pair-access" aria-label="MIXX access"><a href="/">Venue sign in</a><a href="https://bourbongames.com/access">MIXX access</a></nav>
+ </section>
+</main>
+<main id="stage" class="player-stage hidden"><canvas id="portrait-backdrop" class="portrait-backdrop" width="180" height="320" aria-hidden="true"></canvas><video id="video" playsinline muted autoplay preload="auto"></video><aside id="billboard" class="player-billboard hidden"><div class="billboard-label"><strong id="billboard-mode">VENUE INVITATION</strong><span id="billboard-venue"></span></div><h2 id="billboard-title"></h2><p id="billboard-description"></p><div id="billboard-qr-box" class="billboard-qr-box hidden"><img id="billboard-qr" alt="Scan to open this venue promotion"><div><strong id="billboard-qr-label">Open venue link</strong><span>Open on your phone</span></div></div></aside><div id="player-top" class="player-top">MIXXWAVE</div><div class="player-status" id="player-status" role="status">Connecting…</div><div class="player-qr hidden" id="qr-box" data-invitation-mode="commerce"><div class="invitation-mode" id="qr-mode">VENUE DETAILS</div><img id="qr" alt="Open venue details and availability on your phone"><strong id="qr-label">Details &amp; availability</strong><span>Open on your phone</span></div><div id="promo" class="player-promo hidden"><h2 id="promo-title"></h2><p id="promo-body"></p></div><div id="game-stage" class="game-stage hidden"><section class="game-card"><div class="game-topline"><div class="eyebrow">BOURBON GAMES / ON MIXXWAVE</div><p id="game-connection" role="status" aria-live="polite">Live event</p></div><h1 id="game-name">Proof Trials</h1><div class="game-layout"><div class="game-main"><div class="game-phase-row"><div id="game-phase"></div><div id="game-countdown"></div></div><div id="game-matchups" class="game-matchups"></div></div><aside id="game-qr-box" class="game-qr-box hidden" data-invitation-mode="event"><div class="invitation-mode">LIVE EVENT</div><img id="game-qr" alt="Join this live event on your phone"><strong>Join live event</strong><span>Open on your phone</span></aside></div><p id="game-join" class="game-join"></p><div id="game-leaders" class="game-leaders"></div><div id="game-team-leaders" class="game-team-leaders"></div></section></div><div class="player-controls"><button class="btn secondary" id="fullscreen">Fullscreen</button></div><button class="btn local-sound-activation hidden" id="sound-activate" type="button">Turn on player sound</button><div class="player-overlay" id="overlay"><section><h2 id="overlay-title">Screen connected.</h2><p id="overlay-body">Checking selected content…</p><button class="btn hidden" id="enable">Enable playback</button></section></div></main><script type="module" src="/player/player.mjs?v=10"></script></body></html>

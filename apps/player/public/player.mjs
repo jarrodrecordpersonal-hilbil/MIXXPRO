@@ -78,7 +78,58 @@ $('game-qr').addEventListener('error',()=>{$('game-qr-box').classList.add('hidde
 window.addEventListener('offline',gameDisconnected);setInterval(gameClock,250);
 async function sendCommandReceipt(receipt){await request('/ack',{id:receipt.id,status:receipt.status,detail:receipt.detail});await remove('kv','pendingAck');pendingAck=null;}
 async function sync(){if(busy||!credential)return;busy=true;try{const state=await request('/state');seatBlocked=false;online=true;offset=state.serverTime-Date.now();await put('kv',{key:'clock',value:offset});promotions=state.promotions;renderGame(state.game);billboard.update(state.billboard||null);const newSignature=JSON.stringify([state.mix,state.theme,state.accent,state.playbackMode,state.showQr,state.showVenuePromotions,state.blockedBrands,state.savedMixxId,state.environmentId,state.environmentVersion]);if(!manifest||newSignature!==signature){signature=newSignature;await refresh(true);}else if(Date.now()-lastRefresh>120000)await refresh(false);if(waitingForMedia)await play();const rememberedAck=pendingAck?.id;if(pendingAck)await sendCommandReceipt(pendingAck);for(const command of state.commands){if(command.id===rememberedAck)continue;if(command.id<=lastCommand){await request('/ack',{id:command.id,status:'blocked',detail:'Stale command ignored after a newer command'});continue;}let result={status:'applied',detail:''};try{if(command.kind==='pause'){desired=false;await reportProgress();video.pause();await event('pause');show('Paused from your venue remote.','Press Play in MIXXWAVE to resume.');}if(command.kind==='play'){desired=true;if(!current)await refresh(true);else{await video.play();$('overlay').classList.add('hidden');}}if(command.kind==='next')await next();if(['shuffle','apply','refresh'].includes(command.kind))await refresh(true);if(['volume','mute'].includes(command.kind))result=await applyAudio(command)||result;result=emptyContentResult(command.kind)||result;}catch(error){result={status:'blocked',detail:String(error?.message||'Player could not apply the command').slice(0,160)};}pendingAck={id:command.id,status:result.status,detail:result.detail,desired};await put('kv',{key:'pendingAck',value:pendingAck});lastCommand=command.id;await put('kv',{key:'lastCommand',value:lastCommand});await put('kv',{key:'desired',value:desired});await sendCommandReceipt(pendingAck);}const media=(await all('media')).filter(m=>m.expiresAt>clock());await request('/heartbeat',{cacheSeconds:Math.floor(media.reduce((n,m)=>n+m.duration,0)),cacheBytes:media.reduce((n,m)=>n+m.bytes,0),playing:!video.paused&&!!current,title:current?.title||''});await flush();if(!current?.demo)status(manifest&&!manifest.items.length&&!presentationVisible()?'Connected · no playable videos':cacheMessage||`Connected · ${Math.floor(media.reduce((n,m)=>n+m.duration,0)/60)} min downloaded`);}catch(e){billboard.clear();online=false;gameDisconnected();if(e.status===401)await revoked(e.message);else if(e.status===403){seatBlocked=true;video.pause();show('This TV needs an available seat.',e.message);}else status('Offline · using downloaded content');}finally{busy=false;}}
-async function pair(){$('pair').classList.remove('hidden');$('stage').classList.add('hidden');$('pair-code').textContent='······';$('pair-status').textContent='Preparing a secure pairing code…';let p;try{p=await request('/pair',{},'');}catch(error){$('pair-code').textContent='------';$('pair-status').textContent='Could not get a pairing code.';$('pair-help').textContent=`${error.message} Reload this TV page to try again.`;throw error;}$('pair-code').textContent=String(p.code).padStart(6,'0');$('pair-status').textContent='Enter this screen pairing code in MIXXWAVE → Screens → Add screen.';$('pair-help').textContent=`Expires at ${new Date(p.expiresAt).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'})}`;const interval=setInterval(async()=>{try{const state=await request('/pair/'+p.id,undefined,p.pollToken);if(state.status==='paired'){clearInterval(interval);credential=p.deviceToken;await put('kv',{key:'credential',value:credential}).catch(()=>{});await run();}}catch(e){if(e.status===410){clearInterval(interval);pair().catch(error=>status(error.message));}}},3000);}
+function hidePairQr(){
+  $('pair-scan').hidden=true;
+  $('pair-qr').removeAttribute('src');
+}
+function resetPair(message){
+  hidePairQr();
+  $('pair-options').hidden=true;
+  $('pair-code').textContent='······';
+  $('pair-status').textContent=message;
+  $('pair-help').textContent='';
+}
+function showPair(p){
+  $('pair-host').textContent=location.host;
+  $('pair-code').textContent=String(p.code).padStart(6,'0');
+  $('pair-status').textContent='';
+  $('pair-help').textContent=`Code expires at ${new Date(p.expiresAt).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'})}`;
+  $('pair-options').hidden=false;
+  if(p.setupQr?.startsWith('data:image/svg+xml')){
+    $('pair-qr').onerror=hidePairQr;
+    $('pair-qr').src=p.setupQr;
+    $('pair-scan').hidden=false;
+  }
+}
+async function pair(){
+  $('pair').classList.remove('hidden');
+  $('stage').classList.add('hidden');
+  resetPair('Preparing a pairing code…');
+  const p=await request('/pair',{},'');
+  showPair(p);
+  // Keep polling even after the displayed code expires. A claim may already be in flight.
+  const expires=setTimeout(()=>resetPair('Refreshing the pairing code…'),Math.max(0,p.expiresAt-Date.now()));
+  try{
+    while(true){
+      await new Promise(resolve=>setTimeout(resolve,3000));
+      let state;
+      try{state=await request('/pair/'+p.id,undefined,p.pollToken);}
+      catch(error){
+        if(error.status===410||error.status===401)break;
+        resetPair('Connection lost. Retrying…');
+        continue;
+      }
+      if(state.status==='paired'){
+        resetPair('Opening your screen…');
+        credential=p.deviceToken;
+        await put('kv',{key:'credential',value:credential}).catch(()=>{});
+        return run();
+      }
+      if($('pair-options').hidden&&Date.now()<p.expiresAt)showPair(p);
+    }
+  }finally{clearTimeout(expires);}
+  return pair();
+}
 async function run(){$('pair').classList.add('hidden');$('stage').classList.remove('hidden');manifest=(await get('kv','manifest'))?.value||null;offset=(await get('kv','clock'))?.value||0;pendingAck=(await get('kv','pendingAck'))?.value||null;lastCommand=Math.max((await get('kv','lastCommand'))?.value||0,pendingAck?.id||0);desired=pendingAck?.desired??(await get('kv','desired'))?.value??true;audioVolume=Math.max(0,Math.min(100,(await get('kv','volume'))?.value??70));audioMuted=(await get('kv','muted'))?.value??true;lastAudibleVolume=Math.max(1,Math.min(100,(await get('kv','lastAudibleVolume'))?.value??(audioVolume||70)));video.volume=audioVolume/100;video.muted=audioMuted;soundActivation(false);if(manifest){await applyTheme();await play();}await sync();setInterval(sync,5000);setInterval(()=>tick().catch(console.error),5000);}
 video.addEventListener('ended',()=>next('complete').catch(console.error));video.addEventListener('error',()=>{event('error').catch(console.error);setTimeout(()=>next().catch(console.error),5000);});$('enable').onclick=async()=>{try{desired=true;await video.play();$('overlay').classList.add('hidden');}catch{show('Playback is unavailable in this browser.','Use a supported browser on an HDMI-connected device.');}};$('fullscreen').onclick=()=>document.documentElement.requestFullscreen?.().catch(()=>{});$('sound-activate').onclick=async()=>{try{audioMuted=false;video.volume=audioVolume/100;video.muted=false;desired=true;await video.play();if(video.muted)throw Error('Browser kept playback muted.');soundActivation(false);$('overlay').classList.add('hidden');await persistAudio();}catch{audioMuted=true;video.muted=true;soundActivation(true);await persistAudio();}};window.addEventListener('online',()=>void sync());
 async function boot(){if('serviceWorker'in navigator)navigator.serviceWorker.register('/player/sw.js?v=10',{scope:'/player/'}).catch(console.warn);navigator.storage?.persist?.().catch(()=>{});credential=await loadSavedCredential(()=>get('kv','credential'),{onRetry:()=>{$('pair-status').textContent='TV storage is busy. Retrying automatically…';}});if(credential)await run();else await pair();}
