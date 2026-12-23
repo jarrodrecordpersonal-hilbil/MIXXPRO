@@ -59,6 +59,50 @@ def wait(page, expression, timeout=30000):
 def records(page, store):
     return page.evaluate("async store => {const {all} = await import('/player/offline.mjs'); return (await all(store)).length;}", store)
 
+def watch_sign_in(browser, venue_email, venue_id, moving):
+    # Keep the main operator session intact while testing a first visit on a phone.
+    phone = browser.new_context(viewport={'width': 320, 'height': 568})
+    try:
+        page = phone.new_page()
+        page.on('pageerror', lambda error: errors.append(str(error)))
+        page.goto(BASE + '/#watch')
+        form = page.locator('form#auth-form[data-watch-login][data-form="auth"]')
+        expect(form).to_be_visible()
+        expect(page.locator('#app a[href], [data-action="auth-switch"], [data-form="pair"], .feed-preview')).to_have_count(0)
+        email = form.get_by_label('Email', exact=True)
+        password = form.get_by_label('Password', exact=True)
+        show = form.get_by_role('button', name='Show password', exact=True)
+        submit = form.get_by_role('button', name='Sign in & play', exact=True)
+        expect(email).to_have_attribute('name', 'email')
+        expect(email).to_have_attribute('autocomplete', 'username')
+        expect(password).to_have_attribute('name', 'password')
+        expect(password).to_have_attribute('autocomplete', 'current-password')
+        expect(password).to_have_attribute('type', 'password')
+        expect(form.locator('.form-error[role="alert"]')).to_have_count(1)
+        for width, height in ((320, 568), (390, 844)):
+            page.set_viewport_size({'width': width, 'height': height})
+            assert page.evaluate('document.documentElement.scrollWidth <= innerWidth'), width
+            for control in (email, password, show, submit):
+                expect(control).to_be_visible()
+                box = control.bounding_box()
+                assert box['x'] >= 0 and box['x'] + box['width'] <= width + 1, (width, box)
+                assert box['y'] >= 0 and box['y'] + box['height'] <= height + 1, (height, box)
+        email.fill(venue_email)
+        password.fill('native-browser-test-password-2026')
+        show.click()
+        expect(password).to_have_attribute('type', 'text')
+        form.get_by_role('button', name='Hide password', exact=True).click()
+        expect(password).to_have_attribute('type', 'password')
+        with page.expect_response('**/api/auth/login') as login:
+            submit.click()
+        assert login.value.ok
+        wait(page, moving, timeout=15000)
+        venue = phone.request.get(BASE + '/api/venue', headers={'X-Venue-Id': venue_id})
+        assert venue.ok and venue.json()['tvs'] == []
+        passed('The signed-out watch link fits two phone widths, toggles password visibility and opens moving video without adding a TV')
+    finally:
+        phone.close()
+
 def connect_screen(page, name, number, code, channel='', scanned=False):
     form = page.locator('[data-screen-console] [data-form="pair"]')
     expect(form).to_be_visible()
@@ -187,6 +231,8 @@ with tempfile.TemporaryDirectory(prefix='mixxpro-native-') as temp:
                     # A real preview should show moving frames on one device and
                     # use the same read-only feed as the curator, never a TV seat.
                     expect(page.locator('[data-action="play-here"]')).to_have_count(0)
+                    moving="document.querySelector('.feed-preview video')?.currentTime > .2 && !document.querySelector('.feed-preview video').paused"
+                    watch_sign_in(browser, venue_email, venue_id, moving)
                     page.set_viewport_size({'width':390,'height':844})
                     page.reload()
                     launch=page.get_by_role('button',name='Play here',exact=True)
@@ -196,7 +242,6 @@ with tempfile.TemporaryDirectory(prefix='mixxpro-native-') as temp:
                         launch.click()
                     assert preview.value.ok
                     assert preview.value.json()['mix']['worlds']=={'bourbon':'normal'}
-                    moving="document.querySelector('.feed-preview video')?.currentTime > .2 && !document.querySelector('.feed-preview video').paused"
                     wait(page,moving,timeout=10000)
                     page.get_by_role('button',name='Close preview').click()
                     expect(page.locator('dialog.feed-preview')).to_have_count(0)

@@ -140,3 +140,70 @@ dialog.feed-preview::backdrop { background:#050808; }
 .feed-message button { font-size:17px; font-weight:650; background:#8ef1ca; color:#082a22; padding:15px 36px; border:0; border-radius:28px; }
 .feed-preview button:focus-visible { outline:3px solid white; outline-offset:3px; }
 
+
+/* The private watch link is a single sign-in surface, even on small phones. */
+.watch-entry {
+  min-height:100vh; min-height:100svh; display:flex; flex-direction:column;
+  padding:clamp(18px,5vh,54px) 18px; color:#132424;
+  background:radial-gradient(ellipse at top,#e0f2ed 0%,#f3f7f6 56%,#f6f8f8);
+}
+.watch-entry .watch-card {
+  width:100%; max-width:432px; margin:auto; background:#fff; border-radius:22px; overflow:hidden;
+  box-shadow:0 25px 65px #0e403413,0 3px 10px #0e403409,0 0 0 1px #0d362c12;
+}
+.watch-mast {
+  position:relative; display:flex; align-items:center; justify-content:center; overflow:hidden;
+  height:128px; background:radial-gradient(ellipse at 30% 40%,#174239,#082625 75%);
+}
+.watch-mast svg { width:100%; height:100%; position:absolute; top:0; left:0; opacity:.82; }
+.watch-logo {
+  position:relative; font-size:34px; line-height:1; font-weight:850; letter-spacing:-1.8px;
+  color:white; text-shadow:0 2px 8px #092222,0 0 24px #082423; padding:0 18px;
+}
+.watch-logo span { font-weight:500; color:#9af2d1; }
+.watch-entry form { display:block; padding:32px 36px 38px; }
+.watch-entry h1 { font-size:28px; letter-spacing:-.9px; font-weight:730; margin:0; line-height:1.18; }
+.watch-entry p { font-size:16px; margin:6px 0 25px; color:#536361; line-height:1.45; }
+.watch-entry label { display:block; margin:17px 0 6px; font-weight:650; font-size:15px; color:#243837; line-height:1.45; }
+.watch-entry input {
+  width:100%; min-width:0; margin:0; font-family:inherit; font-size:17px; line-height:1.4;
+  min-height:52px; padding:12px 14px; border:1px solid #aabdb9; border-radius:11px; color:#142524; background:white;
+}
+.watch-entry input:focus,.watch-entry button:focus-visible { outline:3px solid #20ae8352; border-color:#077651; outline-offset:2px; }
+.watch-entry .watch-password { position:relative; }
+.watch-entry .watch-password input { padding-right:76px; }
+.watch-password button {
+  position:absolute; top:4px; right:5px; background:transparent; font-size:15px; font-weight:650;
+  color:#096a4b; min-width:62px; height:44px; padding:0 6px; border:0; border-radius:8px;
+}
+.watch-password button:hover { background:#edf6f2; }
+.watch-entry .form-error { margin:14px 0 0; color:#9a2e21; font-size:15px; line-height:1.4; overflow-wrap:anywhere; }
+.watch-entry .form-error:empty { display:none; }
+.watch-entry .watch-play {
+  display:flex; align-items:center; justify-content:center; gap:10px; width:100%; border:0;
+  min-height:56px; margin-top:25px; padding:13px 18px; border-radius:12px; font-weight:680;
+  background:#087450; color:#fff; font-size:18px; line-height:1.3;
+}
+.watch-entry .watch-play svg { width:22px; height:22px; fill:currentColor; stroke:none; }
+.watch-play:hover { background:#075c42; }
+.watch-play:disabled { opacity:.8; }
+@media(max-width:520px) {
+  .watch-entry { padding:20px 16px; padding-top:max(20px,env(safe-area-inset-top)); padding-bottom:max(20px,env(safe-area-inset-bottom)); }
+  .watch-entry form { padding:26px 23px 28px; }
+  .watch-mast { height:108px; }
+  .watch-logo { font-size:31px; }
+  .watch-entry h1 { font-size:26px; }
+  .watch-entry p { font-size:15px; margin-bottom:22px; }
+}
+@media(max-height:650px),(max-width:360px) {
+  .watch-entry { padding:12px; }
+  .watch-entry .watch-card { border-radius:16px; }
+  .watch-mast { height:78px; }
+  .watch-logo { font-size:27px; }
+  .watch-entry form { padding:20px; }
+  .watch-entry h1 { font-size:24px; }
+  .watch-entry p { margin:5px 0 15px; font-size:14px; }
+  .watch-entry label { margin:12px 0 5px; }
+  .watch-entry .watch-play { margin-top:18px; min-height:52px; }
+}
+
