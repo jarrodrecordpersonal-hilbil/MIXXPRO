@@ -161,6 +161,7 @@ dialog.feed-preview::backdrop { background:#050808; }
   color:white; text-shadow:0 2px 8px #092222,0 0 24px #082423; padding:0 18px;
 }
 .watch-logo span { font-weight:500; color:#9af2d1; }
+.watch-logo small { display:block; margin:5px 0 0; text-transform:uppercase; text-align:center; font-size:11px; line-height:1.2; font-weight:660; letter-spacing:.2em; color:#d6fff2; }
 .watch-entry form { display:block; padding:32px 36px 38px; }
 .watch-entry h1 { font-size:28px; letter-spacing:-.9px; font-weight:730; margin:0; line-height:1.18; }
 .watch-entry p { font-size:16px; margin:6px 0 25px; color:#536361; line-height:1.45; }
@@ -247,6 +248,9 @@ dialog.feed-preview::backdrop { background:#050808; }
 
 /* The temporary TV destination stays inside the executive card. */
 .watch-entry [hidden] { display:none !important; }
+.watch-entry .watch-memory { display:none; }
+.watch-entry .on-tv .watch-memory { display:block; font-size:14px; text-align:center; font-weight:550; color:#38584e; margin:14px 0 0; }
+.watch-entry form.on-tv .watch-memory + .watch-play { margin-top:9px; }
 .watch-tv-toggle {
   width:100%; display:flex; align-items:center; justify-content:center; gap:9px; border:1px solid #aabdb9;
   background:white; color:#164e40; font-size:17px; font-weight:650; min-height:50px; margin-top:10px; border-radius:12px;
@@ -275,5 +279,7 @@ dialog.feed-preview::backdrop { background:#050808; }
   .watch-entry .on-tv .watch-play { margin-top:14px; }
   .watch-entry:has(form.on-tv) .watch-mast { height:62px; }
   .watch-entry form.on-tv { padding-top:13px; }
+  .watch-entry .on-tv .watch-memory { margin-top:9px; font-size:13px; }
+  .watch-entry:has(form.on-tv) .watch-logo small { margin-top:1px; font-size:10px; }
   .watch-entry .watch-instructions a { min-height:38px; }
 }

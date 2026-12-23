@@ -26,7 +26,7 @@ export function executiveWatchConfig(context){
   const stamp=context.now();
   if(!executiveWatchEnabled(context.config,stamp))return {executiveWatch:false};
   const available=catalog(context,stamp);
-  return {executiveWatch:true,executiveChannels:{
+  return {executiveWatch:true,executiveWatchUntil:Date.parse(context.config.EXECUTIVE_WATCH_UNTIL),executiveChannels:{
     general:available.length>0,
     cigar:available.some(c=>c.worlds.includes('cigar')),
     golf:available.some(c=>c.worlds.includes('golf'))

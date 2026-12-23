@@ -112,6 +112,15 @@ function openScannedDisplay(){
   return true;
 }
 
+function displayMemoryNote(){
+  const cutoff=S.config?.executiveWatchUntil;
+  if(cutoff&&cutoff<Date.now()+48*3600000){
+    const when=new Date(cutoff).toLocaleString(undefined,{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'});
+    return 'We’ll remember this TV until '+h(when)+'.';
+  }
+  return 'We’ll remember this TV for 48 hours.';
+}
+
 function setWatchDestination(form,remote,screenCode=''){
   if(S.busy)return;
   const screen=form.elements.screenCode;
@@ -188,7 +197,7 @@ async function enterExecutiveWatch(form){
       if(!feed.sent)throw new Error();
       form.innerHTML=`<div class="watch-sent" role="status">
         <h1 id="watch-heading">Sent to TV</h1>
-        <p>${channel.toUpperCase()} will start on screen <strong>${h(screen.value)}</strong>. Reopen <strong>${h(location.host)}/tv</strong> in that browser for up to 48 hours.</p>
+        <p><strong>${displayMemoryNote()}</strong><br>To play ${channel.toUpperCase()} again, open <strong>${h(location.host)}/tv</strong> in the same browser.</p>
         <button type="button" class="watch-play">Done</button>
       </div>`;
       const done=form.querySelector('button');
@@ -237,12 +246,12 @@ function renderWatchLogin(admin=false,screenCode=''){
           <defs><linearGradient id="watch-wave"><stop stop-color="#8affcf"/><stop offset=".54" stop-color="#21cda4"/><stop offset="1" stop-color="#93deff"/></linearGradient></defs>
           <g stroke="url(#watch-wave)" stroke-width="1.25" fill="none">${ribbon}</g>
         </svg>
-        <div class="watch-logo">MIXX<span>WAVE</span></div>
+        <div class="watch-logo">MIXX<span>WAVE</span>${executive?'<small>Executive MVP</small>':''}</div>
       </header>
       ${executive?`<form method="post" data-form="executive" data-watch-login autocomplete="off">
         <h1 id="watch-heading">Watch the feed</h1>
         <div class="watch-instructions" id="tv-guide" hidden>
-          <p>Open <strong>${h(location.host)}/tv</strong> on the TV. Scan the QR or enter its six digits for 48-hour access.</p>
+          <p>Open <strong>${h(location.host)}/tv</strong> on the TV. Scan the QR or enter the six digits.</p>
           <a href="/tv" target="_blank" rel="noopener" class="watch-test">Open test screen <span aria-hidden="true">↗</span></a>
         </div>
         <div class="watch-inputs">
@@ -258,6 +267,7 @@ function renderWatchLogin(admin=false,screenCode=''){
           <div>${option('golf')}${option('cigar')}${option('general')}</div>
         </fieldset>
         <div class="form-error" role="alert"></div>
+        <p class="watch-memory">${displayMemoryNote()}</p>
         <button type="submit" class="watch-play" ${ready.general===false?'disabled':''}>${icon('play')}<span>${ready.general===false?'No videos available':'Play feed'}</span></button>
         ${ready.general===false?'':`<button type="button" class="watch-tv-toggle" aria-expanded="false" aria-controls="tv-guide watch-digits">${icon('tv')}<span>Play on TV</span></button>`}
         <button type="button" class="watch-switch">Admin sign in</button>
