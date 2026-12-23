@@ -1,5 +1,5 @@
 import {selectScreen,selectChannel,channelVideos,mixVideos,screenStatus,programOverride,canRefreshConsole,dispatchScreenCommand} from '/screen-console.mjs';
-import {venueSetup,pairingLink,previewMix,playHere} from '/venue-setup.mjs';
+import {venueSetup,pairingLink,previewMix,playHere,playExecutiveFeed} from '/venue-setup.mjs';
 import {schedulePage,openScheduleEditor} from '/schedules.mjs';
 import {billboardPage,mountBillboards} from '/billboards.mjs';
 import {gameHostPage,mountGameHost} from '/game-host.mjs';
@@ -101,7 +101,40 @@ function adminPage(){const a=S.admin;if(!a)return header('Network admin','Loadin
  <details class="admin-section"><summary>Finance & audit <span>External payout records and recent changes</span></summary><div class="actions section">${button('Record external payout','payout','secondary small')}</div>${a.audit.slice(0,12).map(item=>`<div class="list-row"><span class="small">${h(item.action)}</span><span class="small">${date(item.created_at)}</span></div>`).join('')}</details>`;}
 function brandPage(){const b=S.brands;if(!b)return header('What your campaign actually did.','Loading…');return header('What your campaign actually did.','Campaign-scoped reporting. No invented audience counts.')+`<div class="alert">${h(b.measurement)}</div><section class="section panel">${b.campaigns.length?`<div class="table-wrap"><table><thead><tr><th>Campaign</th><th>Reported screen-hours</th><th>QR scans</th><th>Attributed sales</th><th>Audience dwell</th></tr></thead><tbody>${b.campaigns.map(c=>`<tr><td>${h(c.name)}</td><td>${(c.seconds/3600).toFixed(2)}</td><td>${c.scans}</td><td>${money(c.salesCents)}</td><td>Not measured</td></tr>`).join('')}</tbody></table></div>`:empty('No campaigns in this account.','This report shows delivered campaign activity once a campaign is assigned to your account. Venue playback is available in MIXDATA.','','chart')}</section>`;}
 // A presentation starts on the same device. Leave venue setup on its own entry.
-function renderWatchLogin(){
+async function enterExecutiveWatch(form){
+  if(S.busy)return;
+  const submit=form.querySelector('button[type=submit]'),input=form.elements.code;
+  const error=form.querySelector('.form-error'),label=submit.querySelector('span');
+  S.busy=true;
+  submit.disabled=true;
+  input.readOnly=true;
+  error.textContent='';
+  label.textContent='Opening feed…';
+  try{
+    const feed=await api('/watch/executive',{code:input.value});
+    if(!form.isConnected||location.hash!=='#watch')return;
+    input.value='';
+    if(!feed.items?.length){
+      error.textContent='No videos are available yet. Please check with the presenter.';
+      return;
+    }
+    await playExecutiveFeed(feed);
+  }catch(err){
+    if(!form.isConnected)return;
+    input.value='';
+    error.textContent=err.status===403||err.status===429?err.message:'Couldn’t open the feed. Please try again.';
+    input.readOnly=false;
+    input.focus();
+  }finally{
+    input.readOnly=false;
+    S.busy=false;
+    submit.disabled=false;
+    label.textContent='Play feed';
+  }
+}
+
+function renderWatchLogin(admin=false){
+  const executive=S.config?.executiveWatch&&!admin;
   S.auth='login';
   const ribbon=Array.from({length:22},(_,i)=>
     `<path d="M-8 ${75+i*2.3} C 108 ${104-i*4.5} 142 ${25+i*5} 230 ${54+i*2.9} S 342 ${100-i*5.4} 452 ${33+i*2}" opacity="${.23+.024*i}"/>`
@@ -115,7 +148,14 @@ function renderWatchLogin(){
         </svg>
         <div class="watch-logo">MIXX<span>WAVE</span></div>
       </header>
-      <form method="post" id="auth-form" data-form="auth" data-watch-login>
+      ${executive?`<form method="post" data-form="executive" data-watch-login autocomplete="off">
+        <h1 id="watch-heading">Watch the feed</h1>
+        <label for="watch-code">Executive code</label>
+        <input id="watch-code" name="code" type="password" inputmode="text" autocapitalize="characters" autocorrect="off" autocomplete="one-time-code" spellcheck="false" maxlength="32" required enterkeyhint="go">
+        <div class="form-error" role="alert"></div>
+        <button type="submit" class="watch-play">${icon('play')}<span>Play feed</span></button>
+        <button type="button" class="watch-switch">Admin sign in</button>
+      </form>`:`<form method="post" id="auth-form" data-form="auth" data-watch-login>
         <h1 id="watch-heading">Watch the feed</h1>
         <p>Use your MIXXWAVE admin account.</p>
         <label for="watch-email">Email</label>
@@ -127,9 +167,17 @@ function renderWatchLogin(){
         </div>
         <div class="form-error" role="alert"></div>
         <button type="submit" class="watch-play">${icon('play')}<span>Sign in &amp; play</span></button>
-      </form>
+        ${S.config?.executiveWatch?'<button type="button" class="watch-switch">Use executive code</button>':''}
+      </form>`}
     </section>
   </main>`;
+  const change=$('.watch-switch');
+  if(change)change.onclick=()=>{
+    if(S.busy)return;
+    renderWatchLogin(executive);
+    $('.watch-entry input').focus();
+  };
+  if(executive)return;
   const password=$('#watch-password'),reveal=$('.watch-password button');
   reveal.onclick=()=>{
     const visible=password.type==='password';
@@ -178,6 +226,7 @@ async function start(){S.config=await api('/config');try{S.session=await api('/s
 function openFeed(channelId){
   if(!S.session||document.querySelector('dialog[open]'))return;
   if(S.session.user.role!=='admin'||!S.venueId||!S.data){
+    if(S.config?.executiveWatch&&location.hash==='#watch')return renderWatchLogin();
     history.replaceState(history.state,'',location.pathname+location.search);
     toast('Preview needs a network admin account with a venue. Use Connect & play for a TV.',true);
     return;
@@ -220,7 +269,7 @@ window.addEventListener('hashchange',()=>{
   }
   document.querySelector('dialog.feed-preview[open]')?.close();
   const draft=readSetupLink();
-  if(!draft&&!S.session&&$('[data-watch-login]')){renderAuth();return;}
+  if(!draft&&$('[data-watch-login]')){render();return;}
   if(!draft||S.busy)return;
   if(!S.session){pairing=draft;renderAuth();return;}
   if(!S.data||$('#dialog').open||disposeBillboards.canLeave?.()===false)return;
@@ -321,7 +370,7 @@ let pendingApply={};
 document.addEventListener('click',async e=>{
   if(e.target.closest('.skip-link')&&$('[data-watch-login]')){
     e.preventDefault();
-    $('#watch-email').focus();
+    $('.watch-entry input').focus();
     return;
   }
   const el=e.target.closest('[data-action]');if(!el||el.disabled)return;const a=el.dataset.action;
@@ -416,7 +465,7 @@ document.addEventListener('change',async e=>{try{
   if(e.target.dataset.tvSelect){e.target.checked?S.selected.add(e.target.dataset.tvSelect):S.selected.delete(e.target.dataset.tvSelect);render();}
 }catch(e){toast(e.message,true);}});
 document.addEventListener('submit',async e=>{
-  const form=e.target.closest('[data-form]');if(!form)return;e.preventDefault();if(S.busy)return;if(form.dataset.form==='pair')return connectScreen(form);S.busy=true;
+  const form=e.target.closest('[data-form]');if(!form)return;e.preventDefault();if(S.busy)return;if(form.dataset.form==='executive')return enterExecutiveWatch(form);if(form.dataset.form==='pair')return connectScreen(form);S.busy=true;
   const submit=form.querySelector('button[type=submit]');submit.disabled=true;const fd=new FormData(form),b=Object.fromEntries(fd),kind=form.dataset.form;
   const error=form.querySelector('.form-error');if(error)error.textContent='';
   const playLabel=form.querySelector('.watch-play span');
@@ -438,9 +487,9 @@ document.addEventListener('submit',async e=>{
     if(kind==='approve')await api('/admin/contracts/approve',{id:b.id,signedReference:b.signedReference,expiresAt:new Date(b.expiresAt).getTime()});
     if(kind==='payout'){const r=await api('/admin/payout-record',{...b,amountCents:Number(b.amountCents)});toast(r.message);}
     $('#dialog').close();await loadData();await loadPage();render();if(!['targets','contract','archive','payout'].includes(kind))toast('Saved.');
-  }catch(err){if(error)error.textContent=err.message;else toast(err.message,true);}finally{S.busy=false;if(submit.isConnected)submit.disabled=false;if(playLabel)playLabel.textContent='Sign in & play';if(S.session&&S.page==='home'&&!$('#dialog').open)render();}
+  }catch(err){if(error)error.textContent=err.message;else toast(err.message,true);}finally{S.busy=false;if(submit.isConnected)submit.disabled=false;if(playLabel)playLabel.textContent='Sign in & play';if(S.session&&S.page==='home'&&!$('#dialog').open&&!$('[data-watch-login]'))render();}
 });
-setInterval(async()=>{if(S.session&&S.venueId&&['home','tvs'].includes(S.page)&&!$('#dialog').open&&!S.busy&&!connecting&&!document.querySelector('[role="dialog"],.playback-controls-overlay,[data-form="pair"]')&&canRefreshConsole(document.activeElement)){try{
+setInterval(async()=>{if(S.session&&S.venueId&&['home','tvs'].includes(S.page)&&!$('#dialog').open&&!S.busy&&!connecting&&!document.querySelector('[role="dialog"],.playback-controls-overlay,[data-form="pair"],[data-watch-login]')&&canRefreshConsole(document.activeElement)){try{
  const venueId=S.venueId,session=S.session,page=S.page;
  const data=await api('/venue');
  if(!S.busy&&!pairing&&!connecting&&!$('#dialog').open&&session===S.session&&venueId===S.venueId&&page===S.page&&canRefreshConsole(document.activeElement)){

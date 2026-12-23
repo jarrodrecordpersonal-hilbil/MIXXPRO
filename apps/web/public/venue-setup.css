@@ -207,3 +207,22 @@ dialog.feed-preview::backdrop { background:#050808; }
   .watch-entry .watch-play { margin-top:18px; min-height:52px; }
 }
 
+
+.watch-entry form:has(.watch-switch) { padding-bottom:16px; }
+.watch-entry #watch-code {
+  min-height:60px; font-size:25px; font-weight:600; letter-spacing:.28em;
+  text-align:center; font-variant-numeric:tabular-nums;
+}
+.watch-entry [data-form="executive"] label { margin-top:24px; }
+.watch-entry [data-form="executive"] .watch-play { margin-top:18px; }
+.watch-entry .watch-switch {
+  display:block; min-height:44px; padding:8px 14px; margin:10px auto 0;
+  color:#42625b; background:transparent; font-size:15px; font-weight:600;
+  border:0; border-radius:8px; line-height:1.35;
+}
+.watch-entry .watch-switch:hover { color:#085f44; background:#edf6f2; }
+@media(max-height:650px),(max-width:360px) {
+  .watch-entry form:has(.watch-switch) { padding-bottom:10px; }
+  .watch-entry .watch-switch { margin-top:5px; }
+  .watch-entry [data-form="executive"] label { margin-top:16px; }
+}
