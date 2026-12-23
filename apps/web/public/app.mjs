@@ -100,7 +100,48 @@ function adminPage(){const a=S.admin;if(!a)return header('Network admin','Loadin
  <details class="admin-section"><summary>Installation approvals <span>Review venue installation requests</span></summary>${a.contracts.map(c=>`<div class="list-row"><div><b>${h(c.venue_name)}</b><p>${c.years} years · ${c.tvs} screens</p></div>${c.status==='requested'?button('Review','approve-contract','secondary small',`data-id="${c.id}"`):`<span class="badge">${h(c.status)}</span>`}</div>`).join('')||'<p class="small section">No installation requests.</p>'}</details>
  <details class="admin-section"><summary>Finance & audit <span>External payout records and recent changes</span></summary><div class="actions section">${button('Record external payout','payout','secondary small')}</div>${a.audit.slice(0,12).map(item=>`<div class="list-row"><span class="small">${h(item.action)}</span><span class="small">${date(item.created_at)}</span></div>`).join('')}</details>`;}
 function brandPage(){const b=S.brands;if(!b)return header('What your campaign actually did.','Loading…');return header('What your campaign actually did.','Campaign-scoped reporting. No invented audience counts.')+`<div class="alert">${h(b.measurement)}</div><section class="section panel">${b.campaigns.length?`<div class="table-wrap"><table><thead><tr><th>Campaign</th><th>Reported screen-hours</th><th>QR scans</th><th>Attributed sales</th><th>Audience dwell</th></tr></thead><tbody>${b.campaigns.map(c=>`<tr><td>${h(c.name)}</td><td>${(c.seconds/3600).toFixed(2)}</td><td>${c.scans}</td><td>${money(c.salesCents)}</td><td>Not measured</td></tr>`).join('')}</tbody></table></div>`:empty('No campaigns in this account.','This report shows delivered campaign activity once a campaign is assigned to your account. Venue playback is available in MIXDATA.','','chart')}</section>`;}
-function renderAuth(){const signup=S.auth==='signup'&&S.config?.signups;$('#app').innerHTML=`<div class="auth"><aside class="auth-story"><div class="wordmark simple-wordmark">MIXX<span>WAVE</span></div><div><div class="eyebrow" style="color:#b6c5ab">PROGRAMMING FOR YOUR VENUE</div><h1>Your screens.<br>Your kind of stories.</h1><p>Venue video, local experiences and live events. Simple controls on your phone.</p><ol class="entry-steps"><li><strong>Choose your MIXX</strong><span>Bourbon, golf, travel and more.</span></li><li><strong>Connect a screen</strong><span>Open the player on a compatible TV browser and pair its code from your dashboard.</span></li><li><strong>Connect the experience</strong><span>Add a MIXX Map offer or challenge, or host a live event.</span></li></ol><a class="entry-player" href="/player/">On your TV? Pair a screen <span aria-hidden="true">↗</span></a></div><small style="color:#b6c5ab">Ad-supported programming. Your compatible hardware.</small></aside><main class="auth-form" id="main"><div class="wordmark simple-wordmark">MIXX<span>WAVE</span></div><div class="auth-steps">${S.config?.demo?'Local pilot · test content only':'Venue access'}</div><h2>${signup?'Create a venue':'Venue sign in'}</h2><p>${signup?'Create an account to connect your TV and choose a channel. No payment required.':location.hash==='#watch'?'Sign in with your network admin account to play the feed on this device.':pairing?.scanned?'Your TV code is ready. Sign in to confirm the screen and choose a channel.':pairing?'Sign in to connect a screen and choose a channel.':'Use your WAVE account to manage programming and connected screens.'}</p><form id="auth-form" data-form="auth">${signup?`<div class="grid cols2"><label class="field"><span class="label">Your name</span><input name="name" autocomplete="name" required maxlength="80" placeholder="Jordan"></label><label class="field"><span class="label">Venue name</span><input name="venueName" autocomplete="organization" required maxlength="80" placeholder="Oak & Ember"></label></div>`:''}<label class="field"><span class="label">Venue account email</span><input name="email" type="email" autocomplete="email" required placeholder="you@yourvenue.com"></label><label class="field"><span class="label">Venue account password ${signup?'· 12 characters minimum':''}</span><input name="password" type="password" autocomplete="${signup?'new-password':'current-password'}" required ${signup?'minlength="12"':''} maxlength="200"></label>${signup?`<div class="grid cols2"><label class="field"><span class="label">Venue type</span><select name="type"><option value="golf">Golf club</option><option value="bourbon-bar">Bourbon bar</option><option value="cigar">Cigar lounge</option><option value="steakhouse">Steakhouse</option><option value="other">Other venue</option></select></label><label class="field"><span class="label">Timezone</span><select name="timezone">${['America/Chicago','America/New_York','America/Denver','America/Los_Angeles','America/Phoenix','America/Anchorage','Pacific/Honolulu','Europe/London','UTC'].map(t=>`<option>${t}</option>`).join('')}</select></label></div>`:''}<div class="form-error" role="alert"></div><button class="btn" type="submit">${signup?'Create my venue':'Sign in to venue'} ${icon('arrow')}</button></form>${S.config?.signups?`<button class="auth-switch" data-action="auth-switch">${signup?'Already have a venue? Sign in':'Create a venue'}</button>`:''}<p class="auth-note">${signup?'Free service uses your own compatible hardware. Funded installation requires an approved 5- or 10-year agreement.':'Need help signing in? Ask your MIXXWAVE administrator to restore access. Email password recovery is not available in this pilot.'}</p><nav class="access-links" aria-label="Other MIXXWAVE entrances"><a href="/play">Join a live event</a><a href="/player/">Pair a screen</a><a class="access-directory" href="https://bourbongames.com/access">MIXX access</a></nav></main></div>`;}
+// A presentation starts on the same device. Leave venue setup on its own entry.
+function renderWatchLogin(){
+  S.auth='login';
+  const ribbon=Array.from({length:22},(_,i)=>
+    `<path d="M-8 ${75+i*2.3} C 108 ${104-i*4.5} 142 ${25+i*5} 230 ${54+i*2.9} S 342 ${100-i*5.4} 452 ${33+i*2}" opacity="${.23+.024*i}"/>`
+  ).join('');
+  $('#app').innerHTML=`<main id="main" class="watch-entry">
+    <section class="watch-card" aria-labelledby="watch-heading">
+      <header class="watch-mast">
+        <svg viewBox="0 0 440 124" preserveAspectRatio="none" aria-hidden="true">
+          <defs><linearGradient id="watch-wave"><stop stop-color="#8affcf"/><stop offset=".54" stop-color="#21cda4"/><stop offset="1" stop-color="#93deff"/></linearGradient></defs>
+          <g stroke="url(#watch-wave)" stroke-width="1.25" fill="none">${ribbon}</g>
+        </svg>
+        <div class="watch-logo">MIXX<span>WAVE</span></div>
+      </header>
+      <form method="post" id="auth-form" data-form="auth" data-watch-login>
+        <h1 id="watch-heading">Watch the feed</h1>
+        <p>Use your MIXXWAVE admin account.</p>
+        <label for="watch-email">Email</label>
+        <input id="watch-email" name="email" type="email" inputmode="email" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="next" maxlength="254" required>
+        <label for="watch-password">Password</label>
+        <div class="watch-password">
+          <input id="watch-password" name="password" type="password" autocomplete="current-password" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="go" maxlength="200" required>
+          <button type="button" aria-controls="watch-password" aria-label="Show password">Show</button>
+        </div>
+        <div class="form-error" role="alert"></div>
+        <button type="submit" class="watch-play">${icon('play')}<span>Sign in &amp; play</span></button>
+      </form>
+    </section>
+  </main>`;
+  const password=$('#watch-password'),reveal=$('.watch-password button');
+  reveal.onclick=()=>{
+    const visible=password.type==='password';
+    password.type=visible?'text':'password';
+    reveal.textContent=visible?'Hide':'Show';
+    reveal.setAttribute('aria-label',visible?'Hide password':'Show password');
+  };
+}
+
+function renderAuth(){
+  if(location.hash==='#watch')return renderWatchLogin();
+  const signup=S.auth==='signup'&&S.config?.signups;$('#app').innerHTML=`<div class="auth"><aside class="auth-story"><div class="wordmark simple-wordmark">MIXX<span>WAVE</span></div><div><div class="eyebrow" style="color:#b6c5ab">PROGRAMMING FOR YOUR VENUE</div><h1>Your screens.<br>Your kind of stories.</h1><p>Venue video, local experiences and live events. Simple controls on your phone.</p><ol class="entry-steps"><li><strong>Choose your MIXX</strong><span>Bourbon, golf, travel and more.</span></li><li><strong>Connect a screen</strong><span>Open the player on a compatible TV browser and pair its code from your dashboard.</span></li><li><strong>Connect the experience</strong><span>Add a MIXX Map offer or challenge, or host a live event.</span></li></ol><a class="entry-player" href="/player/">On your TV? Pair a screen <span aria-hidden="true">↗</span></a></div><small style="color:#b6c5ab">Ad-supported programming. Your compatible hardware.</small></aside><main class="auth-form" id="main"><div class="wordmark simple-wordmark">MIXX<span>WAVE</span></div><div class="auth-steps">${S.config?.demo?'Local pilot · test content only':'Venue access'}</div><h2>${signup?'Create a venue':'Venue sign in'}</h2><p>${signup?'Create an account to connect your TV and choose a channel. No payment required.':pairing?.scanned?'Your TV code is ready. Sign in to confirm the screen and choose a channel.':pairing?'Sign in to connect a screen and choose a channel.':'Use your WAVE account to manage programming and connected screens.'}</p><form id="auth-form" data-form="auth">${signup?`<div class="grid cols2"><label class="field"><span class="label">Your name</span><input name="name" autocomplete="name" required maxlength="80" placeholder="Jordan"></label><label class="field"><span class="label">Venue name</span><input name="venueName" autocomplete="organization" required maxlength="80" placeholder="Oak & Ember"></label></div>`:''}<label class="field"><span class="label">Venue account email</span><input name="email" type="email" autocomplete="email" required placeholder="you@yourvenue.com"></label><label class="field"><span class="label">Venue account password ${signup?'· 12 characters minimum':''}</span><input name="password" type="password" autocomplete="${signup?'new-password':'current-password'}" required ${signup?'minlength="12"':''} maxlength="200"></label>${signup?`<div class="grid cols2"><label class="field"><span class="label">Venue type</span><select name="type"><option value="golf">Golf club</option><option value="bourbon-bar">Bourbon bar</option><option value="cigar">Cigar lounge</option><option value="steakhouse">Steakhouse</option><option value="other">Other venue</option></select></label><label class="field"><span class="label">Timezone</span><select name="timezone">${['America/Chicago','America/New_York','America/Denver','America/Los_Angeles','America/Phoenix','America/Anchorage','Pacific/Honolulu','Europe/London','UTC'].map(t=>`<option>${t}</option>`).join('')}</select></label></div>`:''}<div class="form-error" role="alert"></div><button class="btn" type="submit">${signup?'Create my venue':'Sign in to venue'} ${icon('arrow')}</button></form>${S.config?.signups?`<button class="auth-switch" data-action="auth-switch">${signup?'Already have a venue? Sign in':'Create a venue'}</button>`:''}<p class="auth-note">${signup?'Free service uses your own compatible hardware. Funded installation requires an approved 5- or 10-year agreement.':'Need help signing in? Ask your MIXXWAVE administrator to restore access. Email password recovery is not available in this pilot.'}</p><nav class="access-links" aria-label="Other MIXXWAVE entrances"><a href="/play">Join a live event</a><a href="/player/">Pair a screen</a><a class="access-directory" href="https://bourbongames.com/access">MIXX access</a></nav></main></div>`;}
 let disposeGameHost=()=>{},disposeBillboards=()=>{};
 function render(){
   const menuOpen=!!document.querySelector('.sidebar.open'),settingsOpen=!!document.querySelector('nav [data-stream-settings]')?.open;
@@ -179,6 +220,7 @@ window.addEventListener('hashchange',()=>{
   }
   document.querySelector('dialog.feed-preview[open]')?.close();
   const draft=readSetupLink();
+  if(!draft&&!S.session&&$('[data-watch-login]')){renderAuth();return;}
   if(!draft||S.busy)return;
   if(!S.session){pairing=draft;renderAuth();return;}
   if(!S.data||$('#dialog').open||disposeBillboards.canLeave?.()===false)return;
@@ -277,6 +319,11 @@ async function watchScreen(target){
 function download(content,type,name){const url=URL.createObjectURL(new Blob([content],{type})),a=document.createElement('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}
 let pendingApply={};
 document.addEventListener('click',async e=>{
+  if(e.target.closest('.skip-link')&&$('[data-watch-login]')){
+    e.preventDefault();
+    $('#watch-email').focus();
+    return;
+  }
   const el=e.target.closest('[data-action]');if(!el||el.disabled)return;const a=el.dataset.action;
   if(S.data?.role==='viewer'&&venueWrites.has(a)){toast('View only. A venue owner or manager can change playback.',true);return;}
   try{
@@ -372,6 +419,11 @@ document.addEventListener('submit',async e=>{
   const form=e.target.closest('[data-form]');if(!form)return;e.preventDefault();if(S.busy)return;if(form.dataset.form==='pair')return connectScreen(form);S.busy=true;
   const submit=form.querySelector('button[type=submit]');submit.disabled=true;const fd=new FormData(form),b=Object.fromEntries(fd),kind=form.dataset.form;
   const error=form.querySelector('.form-error');if(error)error.textContent='';
+  const playLabel=form.querySelector('.watch-play span');
+  if(playLabel){
+    if($('#watch-password').type==='text')$('.watch-password button').click();
+    playLabel.textContent='Signing in…';
+  }
   try{
     if(kind==='auth'){if(S.auth==='signup'&&S.config.signups){b.referral_code=new URL(location.href).searchParams.get('ref')||'';await api('/auth/signup',b);}else await api('/auth/login',b);await start();return;}
     if(kind==='tv-edit')await api('/tvs/'+b.id,{name:b.name,group:b.group},'PATCH');
@@ -386,7 +438,7 @@ document.addEventListener('submit',async e=>{
     if(kind==='approve')await api('/admin/contracts/approve',{id:b.id,signedReference:b.signedReference,expiresAt:new Date(b.expiresAt).getTime()});
     if(kind==='payout'){const r=await api('/admin/payout-record',{...b,amountCents:Number(b.amountCents)});toast(r.message);}
     $('#dialog').close();await loadData();await loadPage();render();if(!['targets','contract','archive','payout'].includes(kind))toast('Saved.');
-  }catch(err){if(error)error.textContent=err.message;else toast(err.message,true);}finally{S.busy=false;if(submit.isConnected)submit.disabled=false;if(S.session&&S.page==='home'&&!$('#dialog').open)render();}
+  }catch(err){if(error)error.textContent=err.message;else toast(err.message,true);}finally{S.busy=false;if(submit.isConnected)submit.disabled=false;if(playLabel)playLabel.textContent='Sign in & play';if(S.session&&S.page==='home'&&!$('#dialog').open)render();}
 });
 setInterval(async()=>{if(S.session&&S.venueId&&['home','tvs'].includes(S.page)&&!$('#dialog').open&&!S.busy&&!connecting&&!document.querySelector('[role="dialog"],.playback-controls-overlay,[data-form="pair"]')&&canRefreshConsole(document.activeElement)){try{
  const venueId=S.venueId,session=S.session,page=S.page;
