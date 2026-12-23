@@ -108,7 +108,18 @@ export function previewMix(venue,library,savedCount,channelId) {
 
 // The existing admin preview returns the licensed rotation without creating
 // a TV, scheduling a program, or counting any impressions or playback.
-export async function playHere(api,venueId,mix) {
+export function playHere(api,venueId,mix) {
+  return playPreview(mix ? signal=>api('/admin/environments/preview',{
+    name:'MIXXWAVE preview',venueId,mix,playbackMode:'full',showQr:false,showVenuePromotions:false
+  },'POST',{signal}) : null);
+}
+
+// An executive can play only the feed returned for this entry.
+export function playExecutiveFeed(feed) {
+  return playPreview(()=>feed,true);
+}
+
+async function playPreview(loadFeed,executive=false) {
   if(document.querySelector('dialog[open]'))return;
   const dialog=document.createElement('dialog');
   dialog.className='feed-preview';
@@ -137,7 +148,7 @@ export async function playHere(api,venueId,mix) {
   dialog.onclose=()=>{
     stop();
     dialog.remove();
-    if(location.hash==='#watch')history.replaceState(history.state,'',location.pathname+location.search);
+    if(!executive&&location.hash==='#watch')history.replaceState(history.state,'',location.pathname+location.search);
   };
   document.body.append(dialog);
   dialog.showModal();
@@ -150,19 +161,21 @@ export async function playHere(api,venueId,mix) {
   }
   function failed(label){
     stop();
+    if(executive){
+      message(label,'Back to code',()=>dialog.close());
+      return;
+    }
     message(label,'Try again',()=>{
-      dialog.addEventListener('close',()=>playHere(api,venueId,mix),{once:true});
+      dialog.addEventListener('close',()=>playPreview(loadFeed),{once:true});
       dialog.close();
     });
   }
-  if(!mix){
+  if(!loadFeed){
     message('No videos are ready for this venue. Choose another venue or publish a video.');
     return;
   }
   try{
-    const feed=await api('/admin/environments/preview',{
-      name:'MIXXWAVE preview',venueId,mix,playbackMode:'full',showQr:false,showVenuePromotions:false
-    },'POST',{signal:request.signal});
+    const feed=await loadFeed(request.signal);
     if(!dialog.open)return;
     const items=feed.items.filter(item=>item.url&&!item.venueCreativeId);
     if(!items.length){message('No playable videos in this channel. Choose another channel.');return;}

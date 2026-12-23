@@ -5,7 +5,9 @@ Never point this test at a live venue or provider account.
 import json
 import os
 from pathlib import Path
+import secrets
 import sqlite3
+import string
 import subprocess
 import tempfile
 import time
@@ -59,13 +61,57 @@ def wait(page, expression, timeout=30000):
 def records(page, store):
     return page.evaluate("async store => {const {all} = await import('/player/offline.mjs'); return (await all(store)).length;}", store)
 
-def watch_sign_in(browser, venue_email, venue_id, moving):
+def watch_sign_in(browser, venue_email, venue_id, moving, executive_code):
     # Keep the main operator session intact while testing a first visit on a phone.
     phone = browser.new_context(viewport={'width': 320, 'height': 568})
     try:
         page = phone.new_page()
         page.on('pageerror', lambda error: errors.append(str(error)))
+        admin_requests = []
+        def record_admin_request(request):
+            if request.url.startswith(BASE + '/api/admin'):
+                admin_requests.append(request.method)
+        page.on('request', record_admin_request)
         page.goto(BASE + '/#watch')
+        gate = page.locator('form[data-form="executive"]')
+        code = gate.get_by_label('Executive code', exact=True)
+        choice_buttons = gate.get_by_role('radio')
+        play = gate.get_by_role('button', name='Play feed', exact=True)
+        admin = page.get_by_role('button', name='Admin sign in', exact=True)
+        expect(code).to_be_visible()
+        expect(code).to_have_attribute('name', 'code')
+        expect(code).to_have_value('')
+        expect(choice_buttons).to_have_count(3)
+        expect(gate.locator('.watch-choice span')).to_have_text(['GOLF', 'CIGAR', 'GENERAL'])
+        expect(gate.get_by_role('radio', name='GENERAL', exact=True)).to_be_checked()
+        expect(page.locator('form[data-form="auth"], [data-form="pair"], .feed-preview')).to_have_count(0)
+        for width, height in ((320, 568), (390, 844)):
+            page.set_viewport_size({'width': width, 'height': height})
+            assert page.evaluate('document.documentElement.scrollWidth <= innerWidth'), width
+            for control in (code, *choice_buttons.all(), play, admin):
+                expect(control).to_be_in_viewport(ratio=1)
+        for choice in ('general', 'cigar', 'golf'):
+            channel = gate.get_by_role('radio', name=choice.upper(), exact=True)
+            channel.check()
+            expect(channel).to_be_checked()
+            code.fill(executive_code)
+            with page.expect_response('**/api/watch/executive') as feed:
+                play.click()
+            assert feed.value.ok and feed.value.request.post_data_json.get('channel') == choice
+            wait(page, moving, timeout=15000)
+            assert phone.request.get(BASE + '/api/session').status == 401
+            page.get_by_role('button', name='Close preview', exact=True).click()
+            expect(page.locator('dialog.feed-preview')).to_have_count(0)
+            expect(page).to_have_url(BASE + '/#watch')
+            expect(code).to_be_visible()
+            expect(code).to_have_value('')
+        passed('Executive playback starts for GOLF, CIGAR and GENERAL')
+        assert phone.request.get(BASE + '/api/session').status == 401
+        page.remove_listener('request', record_admin_request)
+        assert not admin_requests
+        passed('The watch-only code plays video without signing in or calling admin tools and clears when the preview closes')
+
+        admin.click()
         form = page.locator('form#auth-form[data-watch-login][data-form="auth"]')
         expect(form).to_be_visible()
         expect(page.locator('#app a[href], [data-action="auth-switch"], [data-form="pair"], .feed-preview')).to_have_count(0)
@@ -140,9 +186,18 @@ with tempfile.TemporaryDirectory(prefix='mixxpro-native-') as temp:
     directory = Path(temp)
     database = directory / 'qa.sqlite'
     profile = directory / 'player-profile'
+    # Keep the disposable guest code in this test process and pass only its hash to the server.
+    executive_code = ''.join(secrets.choice(string.ascii_uppercase) for _ in range(12))
+    executive_hash = subprocess.check_output(
+        ['node', '--input-type=module', '-e',
+         "import {readFileSync} from 'node:fs'; import {passwordHash} from './apps/server/security.mjs'; "
+         "process.stdout.write(await passwordHash(readFileSync(0,'utf8')));"],
+        cwd=ROOT, input=executive_code, text=True)
     environment = {**os.environ, 'NODE_ENV': 'test', 'DEMO_MODE': 'true',
         'SIGNUPS_ENABLED': 'true', 'PORT': '3361', 'HOST': '127.0.0.1',
         'APP_ORIGIN': BASE, 'APP_SECRET': 'native-ci-only-not-a-live-secret-2026',
+        'EXECUTIVE_WATCH_HASH': executive_hash,
+        'EXECUTIVE_WATCH_UNTIL': time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime(time.time()+3600)),
         'DB_PATH': str(database), 'COMMISSION_BPS': '0'}
     # This fixture must never inherit a provider account or retail destination.
     for key in list(environment):
@@ -232,7 +287,7 @@ with tempfile.TemporaryDirectory(prefix='mixxpro-native-') as temp:
                     # use the same read-only feed as the curator, never a TV seat.
                     expect(page.locator('[data-action="play-here"]')).to_have_count(0)
                     moving="document.querySelector('.feed-preview video')?.currentTime > .2 && !document.querySelector('.feed-preview video').paused"
-                    watch_sign_in(browser, venue_email, venue_id, moving)
+                    watch_sign_in(browser, venue_email, venue_id, moving, executive_code)
                     page.set_viewport_size({'width':390,'height':844})
                     page.reload()
                     launch=page.get_by_role('button',name='Play here',exact=True)
