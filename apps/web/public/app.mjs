@@ -100,23 +100,102 @@ function adminPage(){const a=S.admin;if(!a)return header('Network admin','Loadin
  <details class="admin-section"><summary>Installation approvals <span>Review venue installation requests</span></summary>${a.contracts.map(c=>`<div class="list-row"><div><b>${h(c.venue_name)}</b><p>${c.years} years · ${c.tvs} screens</p></div>${c.status==='requested'?button('Review','approve-contract','secondary small',`data-id="${c.id}"`):`<span class="badge">${h(c.status)}</span>`}</div>`).join('')||'<p class="small section">No installation requests.</p>'}</details>
  <details class="admin-section"><summary>Finance & audit <span>External payout records and recent changes</span></summary><div class="actions section">${button('Record external payout','payout','secondary small')}</div>${a.audit.slice(0,12).map(item=>`<div class="list-row"><span class="small">${h(item.action)}</span><span class="small">${date(item.created_at)}</span></div>`).join('')}</details>`;}
 function brandPage(){const b=S.brands;if(!b)return header('What your campaign actually did.','Loading…');return header('What your campaign actually did.','Campaign-scoped reporting. No invented audience counts.')+`<div class="alert">${h(b.measurement)}</div><section class="section panel">${b.campaigns.length?`<div class="table-wrap"><table><thead><tr><th>Campaign</th><th>Reported screen-hours</th><th>QR scans</th><th>Attributed sales</th><th>Audience dwell</th></tr></thead><tbody>${b.campaigns.map(c=>`<tr><td>${h(c.name)}</td><td>${(c.seconds/3600).toFixed(2)}</td><td>${c.scans}</td><td>${money(c.salesCents)}</td><td>Not measured</td></tr>`).join('')}</tbody></table></div>`:empty('No campaigns in this account.','This report shows delivered campaign activity once a campaign is assigned to your account. Venue playback is available in MIXDATA.','','chart')}</section>`;}
-// A presentation starts on the same device. Leave venue setup on its own entry.
+// A scanned display code suggests a destination. Starting it still requires
+// the presentation code and a deliberate tap. Never forward account access.
+function openScannedDisplay(){
+  const scanned=/^#watch=(\d{6})$/.exec(location.hash);
+  if(!scanned||!S.config||S.busy)return false;
+  history.replaceState(history.state,'','#watch');
+  if(!S.config.executiveWatch)return false;
+  document.querySelector('dialog.feed-preview[open]')?.close();
+  renderWatchLogin(false,scanned[1]);
+  return true;
+}
+
+function setWatchDestination(form,remote,screenCode=''){
+  if(S.busy)return;
+  const screen=form.elements.screenCode;
+  form.classList.toggle('on-tv',remote);
+  form.querySelector('#watch-heading').textContent=remote?'Play on TV':'Watch the feed';
+  form.querySelector('.watch-instructions').hidden=!remote;
+  form.querySelector('.tv-digits').hidden=!remote;
+  form.querySelector('.watch-switch').hidden=remote;
+  form.querySelector('.watch-tv-toggle').setAttribute('aria-expanded',String(remote));
+  form.querySelector('.watch-tv-toggle span').textContent=remote?'Play here instead':'Play on TV';
+  form.querySelector('.watch-play span').textContent=remote?'Start TV':'Play feed';
+  form.querySelector('.form-error').textContent='';
+  screen.disabled=!remote;
+  screen.value=screenCode;
+  form.elements.code.enterKeyHint=remote&&!screenCode?'next':'go';
+}
+
+function watchDestinations(form,screenCode){
+  const screen=form.elements.screenCode;
+  let bridge;
+  function closeBridge(){bridge?.close();bridge=null;}
+  form.querySelector('.watch-tv-toggle').onclick=()=>{
+    if(S.busy)return;
+    closeBridge();
+    setWatchDestination(form,screen.disabled);
+  };
+  const demo=form.querySelector('.watch-test');
+  demo.onclick=()=>{
+    if(S.busy)return;
+    closeBridge();
+    // Only share the displayed digits, scoped to the test tab we just opened.
+    // The executive code and playback never travel through this channel.
+    if(!window.BroadcastChannel||!window.crypto?.randomUUID)return;
+    const id=crypto.randomUUID();
+    demo.href='/tv#test='+id;
+    const listener=bridge=new BroadcastChannel('mixxwave-tv-'+id);
+    screen.value='';
+    listener.onmessage=({data})=>{
+      if(form.isConnected&&!screen.disabled&&!screen.value&&!S.busy&&/^\d{6}$/.test(data)){
+        screen.value=data;
+        form.querySelector('.form-error').textContent='';
+      }
+      listener.close();
+    };
+    setTimeout(()=>listener.close(),60000);
+  };
+  if(screenCode)setWatchDestination(form,true,screenCode);
+}
+
 async function enterExecutiveWatch(form){
   if(S.busy)return;
   const submit=form.querySelector('button[type=submit]'),input=form.elements.code;
   const group=form.querySelector('fieldset');
   const channel=form.elements.channel.value;
+  const screen=form.elements.screenCode,remote=!screen.disabled;
   const error=form.querySelector('.form-error'),label=submit.querySelector('span');
   S.busy=true;
   submit.disabled=true;
   group.disabled=true;
   input.readOnly=true;
   error.textContent='';
-  label.textContent='Opening feed…';
+  screen.readOnly=true;
+  label.textContent=remote?'Sending…':'Opening feed…';
   try{
-    const feed=await api('/watch/executive',{code:input.value,channel});
+    const body={code:input.value,channel};
+    if(remote)body.screenCode=screen.value;
+    const response=await fetch('/api/watch/executive',{method:'POST',credentials:'omit',
+      headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+    const feed=await response.json();
+    if(!response.ok)throw Object.assign(new Error(feed.error),{status:response.status});
     if(!form.isConnected||location.hash!=='#watch')return;
     input.value='';
+    if(remote){
+      if(!feed.sent)throw new Error();
+      form.innerHTML=`<div class="watch-sent" role="status">
+        <h1 id="watch-heading">Sent to TV</h1>
+        <p>${channel.toUpperCase()} will start on screen <strong>${h(screen.value)}</strong>. You can close this page.</p>
+        <button type="button" class="watch-play">Done</button>
+      </div>`;
+      const done=form.querySelector('button');
+      done.onclick=()=>renderWatchLogin();
+      done.focus();
+      return;
+    }
     if(!feed.items?.length){
       error.textContent=channel==='general'?'No videos are available yet. Please check with the presenter.':'This channel is unavailable. Choose GENERAL and try again.';
       return;
@@ -124,20 +203,23 @@ async function enterExecutiveWatch(form){
     await playExecutiveFeed(feed);
   }catch(err){
     if(!form.isConnected)return;
-    input.value='';
-    error.textContent=err.status===403||err.status===429?err.message:'Couldn’t open the feed. Please try again.';
+    const badScreen=remote&&err.status===400;
+    if(!badScreen)input.value='';
+    error.textContent=[400,403,409,429].includes(err.status)?err.message:'Couldn’t open the feed. Please try again.';
     input.readOnly=false;
-    input.focus();
+    screen.readOnly=false;
+    if(badScreen){screen.focus();screen.select();}else input.focus();
   }finally{
     input.readOnly=false;
+    screen.readOnly=false;
     group.disabled=false;
     S.busy=false;
     submit.disabled=false;
-    label.textContent='Play feed';
+    label.textContent=remote?'Start TV':'Play feed';
   }
 }
 
-function renderWatchLogin(admin=false){
+function renderWatchLogin(admin=false,screenCode=''){
   const executive=S.config?.executiveWatch&&!admin;
   const ready=S.config?.executiveChannels||{};
   const option=id=>`<label class="watch-choice">
@@ -159,14 +241,25 @@ function renderWatchLogin(admin=false){
       </header>
       ${executive?`<form method="post" data-form="executive" data-watch-login autocomplete="off">
         <h1 id="watch-heading">Watch the feed</h1>
-        <label for="watch-code">Executive code</label>
-        <input id="watch-code" name="code" type="password" inputmode="text" autocapitalize="characters" autocorrect="off" autocomplete="one-time-code" spellcheck="false" maxlength="32" required enterkeyhint="go">
+        <div class="watch-instructions" id="tv-guide" hidden>
+          <p>On the other screen, open <strong>${h(location.host)}/tv</strong>. Scan the QR or enter the six digits below.</p>
+          <a href="/tv" target="_blank" rel="noopener" class="watch-test">Open test screen <span aria-hidden="true">↗</span></a>
+        </div>
+        <div class="watch-inputs">
+          <div><label for="watch-code">Executive code</label>
+            <input id="watch-code" name="code" type="password" inputmode="text" autocapitalize="characters" autocorrect="off" autocomplete="one-time-code" spellcheck="false" maxlength="32" required enterkeyhint="go">
+          </div>
+          <div class="tv-digits" hidden><label for="watch-digits">TV code</label>
+            <input id="watch-digits" name="screenCode" type="text" inputmode="numeric" autocomplete="off" placeholder="000000" pattern="[0-9]{6}" maxlength="6" required disabled enterkeyhint="go" title="Enter the six digits on the TV">
+          </div>
+        </div>
         <fieldset class="watch-channels">
           <legend>Channel</legend>
           <div>${option('golf')}${option('cigar')}${option('general')}</div>
         </fieldset>
         <div class="form-error" role="alert"></div>
         <button type="submit" class="watch-play" ${ready.general===false?'disabled':''}>${icon('play')}<span>${ready.general===false?'No videos available':'Play feed'}</span></button>
+        ${ready.general===false?'':`<button type="button" class="watch-tv-toggle" aria-expanded="false" aria-controls="tv-guide watch-digits">${icon('tv')}<span>Play on TV</span></button>`}
         <button type="button" class="watch-switch">Admin sign in</button>
       </form>`:`<form method="post" id="auth-form" data-form="auth" data-watch-login>
         <h1 id="watch-heading">Watch the feed</h1>
@@ -190,7 +283,10 @@ function renderWatchLogin(admin=false){
     renderWatchLogin(executive);
     $('.watch-entry input').focus();
   };
-  if(executive)return;
+  if(executive){
+    if(ready.general!==false)watchDestinations($('[data-form="executive"]'),screenCode);
+    return;
+  }
   const password=$('#watch-password'),reveal=$('.watch-password button');
   reveal.onclick=()=>{
     const visible=password.type==='password';
@@ -235,7 +331,7 @@ function updateVenue(data,reset=false){
  const tv=selectScreen(S.data.tvs,S.screenId);S.screenId=tv?.id||'';S.channelId=selectChannel(S.data.library?.worlds,S.channelId,tv?.programming?.mix||S.data.venue.mix);if(reset)S.selected=new Set(tv?[tv.id]:[]);else S.selected=new Set([...S.selected].filter(id=>S.data.tvs.some(t=>t.id===id)));}
 async function loadPage(){if(S.page==='revenue')S.revenue=await api('/revenue');if(S.page==='billing')S.billing=await api('/billing');if(S.page==='admin'){const [a,e]=await Promise.all([api('/admin'),api('/admin/environments')]);S.admin={...a,environments:e.environments};}if(S.page==='brands')S.brands=await api('/brands');}
 async function navigate(page){if(page===S.page)return;if(S.page==='commerce'&&disposeBillboards.canLeave?.()===false)return;document.querySelector('.sidebar')?.classList.remove('open');connecting=null;pairing=null;S.page=page;if(['home','tvs'].includes(page))await loadData();await loadPage();render();window.scrollTo({top:0,behavior:'instant'});}
-async function start(){S.config=await api('/config');try{S.session=await api('/session');if(!S.session.venues.some(v=>v.id===S.venueId))S.venueId=S.session.venues[0]?.id||'';localStorage.setItem('mixx-venue',S.venueId);await loadData(true);if(!S.venueId)S.page=S.session.user.role==='brand'?'brands':'admin';await loadPage();}catch(e){if(e.status!==401)toast(e.message,true);S.session=null;}render();if(location.hash==='#watch'&&S.session)openFeed();}
+async function start(){S.config=await api('/config');if(openScannedDisplay())return;try{S.session=await api('/session');if(!S.session.venues.some(v=>v.id===S.venueId))S.venueId=S.session.venues[0]?.id||'';localStorage.setItem('mixx-venue',S.venueId);await loadData(true);if(!S.venueId)S.page=S.session.user.role==='brand'?'brands':'admin';await loadPage();}catch(e){if(e.status!==401)toast(e.message,true);S.session=null;}render();if(location.hash==='#watch'&&S.session)openFeed();}
 function openFeed(channelId){
   if(!S.session||document.querySelector('dialog[open]'))return;
   if(S.session.user.role!=='admin'||!S.venueId||!S.data){
@@ -275,6 +371,7 @@ function showPair(draft={}){
   window.scrollTo(0,0);
 }
 window.addEventListener('hashchange',()=>{
+  if(openScannedDisplay())return;
   if(location.hash==='#watch'){
     if(!S.session){if(S.config)renderAuth();return;}
     if(!S.busy)openFeed();

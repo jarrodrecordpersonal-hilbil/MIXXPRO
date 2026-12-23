@@ -17,9 +17,12 @@ async function fixture(t,overrides={}){
   await new Promise(resolve=>app.server.listen(0,'127.0.0.1',resolve));
   t.after(()=>app.close());
   const base='http://127.0.0.1:'+app.server.address().port+'/api';
-  const watch=(code=pass,channel)=>fetch(base+'/watch/executive',{
-    method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({code,channel})
+  const post=(path,body)=>fetch(base+'/watch/'+path,{
+    method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)
   });
+  const watch=(code=pass,channel,screenCode)=>post('executive',{code,channel,screenCode});
+  const screen=()=>post('screen',{});
+  const poll=({screenCode,receiver})=>post('screen/poll',{screenCode,receiver});
   async function checkConfig(enabled){
     const response=await fetch(base+'/config');
     assert.equal(response.status,200);
@@ -34,7 +37,13 @@ async function fixture(t,overrides={}){
     app.db.run('INSERT INTO content(id,title,worlds,duration,provider,asset_id,status,ready,rights_confirmed,rights_until,premium_only,sponsor,created_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)',
       id,'Fixture '+id,JSON.stringify(worlds),60,provider,id,status,ready,rights,until,premium,sponsor,Date.now());
   }
-  return {watch,checkConfig,video,db:app.db,deadline:Date.parse(settings.EXECUTIVE_WATCH_UNTIL)};
+  return {watch,screen,poll,checkConfig,video,db:app.db,deadline:Date.parse(settings.EXECUTIVE_WATCH_UNTIL)};
+}
+
+function noAccountOrVenueActivity(db){
+  for(const table of ['users','sessions','venues','pairings','tvs','commands']){
+    assert.equal(db.get('SELECT COUNT(*) AS n FROM '+table).n,0,table);
+  }
 }
 
 test('executive playback returns eligible video URLs without signing in or pairing a screen',async t=>{
@@ -62,9 +71,64 @@ test('executive playback returns eligible video URLs without signing in or pairi
     assert.equal(new URL(item.url).origin,'https://media.example.test');
     assert.match(new URL(item.url).pathname,/^\/approved\//);
   }
-  for(const table of ['users','sessions','venues','pairings','tvs','commands']){
-    assert.equal(db.get('SELECT COUNT(*) AS n FROM '+table).n,0,table);
-  }
+  noAccountOrVenueActivity(db);
+});
+
+test('a temporary screen receives its selected channel exactly once without pairing a venue TV',async t=>{
+  const {screen,watch,poll,video,db,deadline}=await fixture(t);
+  video('regular');
+  video('clubhouse',{worlds:['golf']});
+  const created=await screen();
+  assert.equal(created.status,201);
+  assert.equal(created.headers.get('set-cookie'),null);
+  const display=await created.json();
+  const {screenCode,receiver,expiresAt,setupQr}=display;
+  assert.match(screenCode,/^\d{6}$/);
+  assert.ok(receiver.length>=22);
+  assert.ok(expiresAt>Date.now()&&expiresAt<=Date.now()+600000);
+  assert.match(setupQr,/^data:image\/svg\+xml/);
+  const other=await (await screen()).json();
+  assert.notEqual(screenCode,other.screenCode);
+  assert.deepEqual(await (await poll(display)).json(),{status:'waiting'});
+  assert.equal((await watch('INCORRECT','golf',screenCode)).status,403);
+  assert.equal((await watch(pass,'cigar',screenCode)).status,409);
+  const sent=await watch(pass,'golf',screenCode);
+  assert.equal(sent.status,200);
+  assert.equal(sent.headers.get('set-cookie'),null);
+  assert.deepEqual(await sent.json(),{sent:true});
+  assert.equal((await watch(pass,'general',screenCode)).status,400);
+  const mismatch=await poll({screenCode,receiver:other.receiver});
+  assert.equal(mismatch.status,400);
+  assert.equal((await mismatch.json()).items,undefined);
+  assert.deepEqual(await (await poll(other)).json(),{status:'waiting'});
+  const delivered=await poll(display);
+  assert.equal(delivered.status,200);
+  assert.equal(delivered.headers.get('set-cookie'),null);
+  const feed=await delivered.json();
+  assert.equal(feed.status,'ready');
+  assert.ok(feed.expiresAt>Date.now()&&feed.expiresAt<=deadline);
+  assert.equal(feed.items.length,1);
+  assert.match(new URL(feed.items[0].url).pathname,/^\/clubhouse\//);
+  assert.equal((await poll(display)).status,400);
+  assert.equal((await watch(pass,'general',screenCode)).status,400);
+  noAccountOrVenueActivity(db);
+});
+
+test('temporary displays check eligibility again before playback and expire after ten minutes',async t=>{
+  const {screen,watch,poll,video,db}=await fixture(t);
+  video('regular');
+  video('lounge',{worlds:['cigar']});
+  const display=await (await screen()).json();
+  assert.equal((await watch(pass,'cigar',display.screenCode)).status,200);
+  db.run('UPDATE content SET rights_confirmed=0 WHERE id=?','lounge');
+  const denied=await poll(display);
+  assert.equal(denied.status,409);
+  assert.equal((await denied.json()).items,undefined);
+  const waiting=await (await screen()).json();
+  t.mock.method(Date,'now',()=>waiting.expiresAt+1);
+  assert.equal((await watch(pass,'general',waiting.screenCode)).status,400);
+  assert.equal((await poll(waiting)).status,400);
+  noAccountOrVenueActivity(db);
 });
 
 test('general is the default, cigar returns a dedicated playlist and golf returns one film',async t=>{
@@ -121,8 +185,10 @@ test('empty programming produces an empty list, and demo playback requires demo 
 
 test('disabled and expired watch windows offer no playback',async t=>{
   for(const options of [{EXECUTIVE_WATCH_HASH:''},{EXECUTIVE_WATCH_UNTIL:new Date(Date.now()-60000).toISOString()}]){
-    const {watch,checkConfig}=await fixture(t,options);
+    const {watch,screen,poll,checkConfig}=await fixture(t,options);
     await checkConfig(false);
+    assert.equal((await screen()).status,403);
+    assert.equal((await poll({screenCode:'123456',receiver:'fixture'})).status,403);
     const response=await watch();
     assert.equal(response.status,403);
     assert.equal(response.headers.get('set-cookie'),null);

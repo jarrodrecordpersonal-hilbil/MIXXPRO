@@ -61,7 +61,7 @@ def wait(page, expression, timeout=30000):
 def records(page, store):
     return page.evaluate("async store => {const {all} = await import('/player/offline.mjs'); return (await all(store)).length;}", store)
 
-def watch_sign_in(browser, venue_email, venue_id, moving, executive_code):
+def watch_sign_in(browser, owner, venue_email, venue_id, moving, executive_code):
     # Keep the main operator session intact while testing a first visit on a phone.
     phone = browser.new_context(viewport={'width': 320, 'height': 568})
     try:
@@ -71,7 +71,7 @@ def watch_sign_in(browser, venue_email, venue_id, moving, executive_code):
         def record_admin_request(request):
             if request.url.startswith(BASE + '/api/admin'):
                 admin_requests.append(request.method)
-        page.on('request', record_admin_request)
+        phone.on('request', record_admin_request)
         page.goto(BASE + '/#watch')
         gate = page.locator('form[data-form="executive"]')
         code = gate.get_by_label('Executive code', exact=True)
@@ -106,8 +106,62 @@ def watch_sign_in(browser, venue_email, venue_id, moving, executive_code):
             expect(code).to_be_visible()
             expect(code).to_have_value('')
         passed('Executive playback starts for GOLF, CIGAR and GENERAL')
+
+        # A second browser page represents a temporary display, not a venue player.
+        tv = phone.new_page()
+        try:
+            tv.on('pageerror', lambda error: errors.append(str(error)))
+            tv.set_viewport_size({'width': 1280, 'height': 720})
+            tv.goto(BASE + '/tv')
+            wait(tv, r"/^\d{6}$/.test(document.querySelector('[data-screen-code]')?.textContent.replace(/\s/g, '') || '')", timeout=15000)
+            digits = ''.join(tv.locator('[data-screen-code]').inner_text().split())
+            page.bring_to_front()
+            page.get_by_role('button', name='Play on TV', exact=True).click()
+            screen_code = page.get_by_label('TV code', exact=True)
+            expect(screen_code).to_have_attribute('name', 'screenCode')
+            screen_code.fill(digits)
+            code.fill(executive_code)
+            page.get_by_role('button', name='Start TV', exact=True).click()
+            tv.bring_to_front()
+            wait(tv, moving, timeout=20000)
+            page.bring_to_front()
+            expect(page.locator('#app')).to_contain_text('Sent to TV')
+            expect(page.locator('.feed-preview')).to_have_count(0)
+            assert phone.request.get(BASE + '/api/session').status == 401
+            venue = owner.request.get(BASE + '/api/venue', headers={'X-Venue-Id': venue_id})
+            assert venue.ok and venue.json()['tvs'] == []
+            page.get_by_role('button', name='Done', exact=True).click()
+            expect(page).to_have_url(BASE + '/#watch')
+            expect(screen_code).not_to_be_visible()
+            expect(code).to_be_visible()
+            expect(code).to_have_value('')
+            expect(play).to_be_enabled()
+            expect(play).to_be_visible()
+        finally:
+            tv.close()
+        passed('Play on TV starts video on the temporary display without adding a venue screen and Done resets the phone')
+        page.bring_to_front()
+        page.get_by_role('button', name='Play on TV', exact=True).click()
+        with phone.expect_page() as opened:
+            page.get_by_role('link', name='Open test screen').click()
+        test_screen = opened.value
+        try:
+            wait(test_screen, r"/^\d{6}$/.test(document.querySelector('[data-screen-code]')?.textContent.replace(/\s/g,'') || '')", timeout=15000)
+            digits = ''.join(test_screen.locator('[data-screen-code]').inner_text().split())
+            page.bring_to_front()
+            expect(screen_code).to_have_value(digits)
+            expect(code).to_have_value('')
+            page.goto(BASE + '/#watch=' + digits)
+            expect(page).to_have_url(BASE + '/#watch')
+            expect(screen_code).to_have_value(digits)
+            expect(code).to_have_value('')
+            page.get_by_role('button', name='Play here instead').click()
+            expect(play).to_be_visible()
+        finally:
+            test_screen.close()
+        passed('Opening a test display and scanning a TV link both prefill only the six digits on the same watch page')
         assert phone.request.get(BASE + '/api/session').status == 401
-        page.remove_listener('request', record_admin_request)
+        phone.remove_listener('request', record_admin_request)
         assert not admin_requests
         passed('The watch-only code plays video without signing in or calling admin tools and clears when the preview closes')
 
@@ -287,7 +341,7 @@ with tempfile.TemporaryDirectory(prefix='mixxpro-native-') as temp:
                     # use the same read-only feed as the curator, never a TV seat.
                     expect(page.locator('[data-action="play-here"]')).to_have_count(0)
                     moving="document.querySelector('.feed-preview video')?.currentTime > .2 && !document.querySelector('.feed-preview video').paused"
-                    watch_sign_in(browser, venue_email, venue_id, moving, executive_code)
+                    watch_sign_in(browser, owner, venue_email, venue_id, moving, executive_code)
                     page.set_viewport_size({'width':390,'height':844})
                     page.reload()
                     launch=page.get_by_role('button',name='Play here',exact=True)

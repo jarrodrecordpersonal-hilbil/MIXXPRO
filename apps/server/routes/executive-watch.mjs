@@ -1,3 +1,4 @@
+import {randomInt} from 'node:crypto';
 import {entitled} from '../../../packages/domain/src/runtime.mjs';
 
 function executiveWatchEnabled(config,stamp){
@@ -48,10 +49,71 @@ function choose(available,channel){
   return selected;
 }
 
+function playback({config,bunnyUrl},clips,stamp){
+  const expiresAt=Math.min(stamp+2*3600000,Date.parse(config.EXECUTIVE_WATCH_UNTIL),
+    ...clips.map(row=>row.rights_until??Infinity));
+  const items=clips.map((row,index)=>({
+    cacheKey:'clip-'+index,
+    url:row.provider==='demo'?(row.asset_id==='portrait'?'/demo/portrait.mp4':'/demo/sample.mp4'):
+      bunnyUrl(row.asset_id,row.resolution,config,Math.floor(expiresAt/1000))
+  }));
+  return {expiresAt,items};
+}
+
+// A temporary browser display is independent of the venue TV registration flow.
+// Keep only a receiver digest, expiry and pending channel in this process.
+const screensByDb=new WeakMap();
+const screenLifetime=10*60000;
+function pendingScreens(db,stamp){
+  let screens=screensByDb.get(db);
+  if(!screens){screens=new Map();screensByDb.set(db,screens);}
+  for(const [code,screen] of screens)if(screen.expiresAt<=stamp)screens.delete(code);
+  return screens;
+}
+function findScreen(screens,screenCode){
+  if(typeof screenCode==='string'&&/^\d{6}$/.test(screenCode))return screens.get(screenCode);
+}
+
+export function openWatchScreen({config,db,ip,rateLimit,fail,now,token,hash,qrSvg,json,res}){
+  const stamp=now();
+  if(!executiveWatchEnabled(config,stamp))fail(403,'Executive playback is unavailable.');
+  rateLimit(db,'watch-screen:'+ip,30,screenLifetime);
+  const screens=pendingScreens(db,stamp);
+  if(screens.size>=128)fail(429,'Too many displays are waiting. Please try again later.');
+  let screenCode;
+  do{screenCode=String(randomInt(1000000)).padStart(6,'0');}while(screens.has(screenCode));
+  const receiver=token(32);
+  const expiresAt=Math.min(stamp+screenLifetime,Date.parse(config.EXECUTIVE_WATCH_UNTIL));
+  let setupQr='';
+  try{
+    const svg=qrSvg(`${config.APP_ORIGIN.replace(/\/$/,'')}/#watch=${screenCode}`).replace('Venue QR code','Send a presentation to this screen');
+    setupQr='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svg);
+  }catch{/* Manual entry still works if the address is too long for a QR code. */}
+  screens.set(screenCode,{receiverHash:hash(receiver),expiresAt,channel:null});
+  return json(res,201,{screenCode,receiver,expiresAt,setupQr});
+}
+
+export function pollWatchScreen(context){
+  const {b,config,db,now,hash,equal,fail,json,res}=context;
+  const stamp=now();
+  if(!executiveWatchEnabled(config,stamp))fail(403,'Executive playback is unavailable.');
+  const screens=pendingScreens(db,stamp);
+  const screen=findScreen(screens,b.screenCode);
+  if(!screen||typeof b.receiver!=='string'||b.receiver.length!==43||!equal(screen.receiverHash,hash(b.receiver))){
+    fail(400,'Open the display again for a new code.');
+  }
+  if(!screen.channel)return json(res,200,{status:'waiting'});
+  // Check rights again at delivery. The presenter never receives playback URLs.
+  screens.delete(b.screenCode);
+  const clips=choose(catalog(context,stamp),screen.channel);
+  if(!clips.length)fail(409,'This feed is no longer available.');
+  return json(res,200,{status:'ready',...playback(context,clips,stamp)});
+}
+
 // A presentation pass authorizes a bounded preview without creating an
 // account, venue, TV, tracking link, or reusable session.
 export async function executiveWatch(context){
-  const {b,config,db,ip,rateLimit,fail,now,verifyPassword,bunnyUrl,json,res}=context;
+  const {b,config,db,ip,rateLimit,fail,now,verifyPassword,json,res}=context;
   const denied=()=>fail(403,'Check your executive code or ask the presenter for a new one.');
   if(!executiveWatchEnabled(config,now()))denied();
   rateLimit(db,'executive-watch:'+ip,10,15*60000);
@@ -62,13 +124,12 @@ export async function executiveWatch(context){
   if(!executiveWatchEnabled(config,stamp))denied();
   const {channel='general'}=b;
   if(!['general','cigar','golf'].includes(channel))fail(400,'Pick a feed.');
-  const clips=choose(catalog(context,stamp),channel);
-  const expiresAt=Math.min(stamp+2*3600000,Date.parse(config.EXECUTIVE_WATCH_UNTIL),
-    ...clips.map(row=>row.rights_until??Infinity));
-  const items=clips.map((row,index)=>({
-    cacheKey:'clip-'+index,
-    url:row.provider==='demo'?(row.asset_id==='portrait'?'/demo/portrait.mp4':'/demo/sample.mp4'):
-      bunnyUrl(row.asset_id,row.resolution,config,Math.floor(expiresAt/1000))
-  }));
-  return json(res,200,{expiresAt,items});
+  if(Object.hasOwn(b,'screenCode')){
+    const screen=findScreen(pendingScreens(db,stamp),b.screenCode);
+    if(!screen||screen.channel)fail(400,'Enter the current six-digit code on the display.');
+    if(!choose(catalog(context,stamp),channel).length)fail(409,'This feed is unavailable. Choose another feed.');
+    screen.channel=channel;
+    return json(res,200,{sent:true});
+  }
+  return json(res,200,playback(context,choose(catalog(context,stamp),channel),stamp));
 }

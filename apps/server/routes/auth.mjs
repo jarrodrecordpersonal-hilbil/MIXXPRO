@@ -1,9 +1,11 @@
-import {executiveWatch,executiveWatchConfig} from './executive-watch.mjs';
+import {executiveWatch,executiveWatchConfig,openWatchScreen,pollWatchScreen} from './executive-watch.mjs';
 import {programmingLibrary,screenProgramming} from '../programming.mjs';
 /** Auth API routes. Authorization remains inside every scoped operation. */
 export async function authRoutes(context){
   const {req,res,path,method,url,ip,b,raw,db,config,uiVersion,json,audit,transaction,readSession,requireSession,access,admin,device,getVenue,schedulesFor,tvRows,issueSession,createVenue,enqueue,summarize,effective,manifest,billing,id,now,types,DEFAULT_MIX,parse,escape,token,hash,mac,equal,passwordHash,verifyPassword,verifyHook,rateLimit,fail,text,integer,choice,mixDefinition,WORLDS,THEMES,hardwareEligible,commission,bunnyUrl,bunnyList,bunnyVideo,r2UploadUrl,destinationUrl,qrSvg}=context;
       if(method==='POST'&&path==='/api/watch/executive')return executiveWatch(context);
+      if(method==='POST'&&path==='/api/watch/screen')return openWatchScreen(context);
+      if(method==='POST'&&path==='/api/watch/screen/poll')return pollWatchScreen(context);
       const googleReady=!!(process.env.GOOGLE_CLIENT_ID&&process.env.GOOGLE_CLIENT_SECRET);
       if(method==='GET'&&path==='/api/ui-version')return json(res,200,{version:uiVersion});
       if(method==='GET'&&path==='/api/health')return json(res,200,{ok:true,version:'0.2.0'});
