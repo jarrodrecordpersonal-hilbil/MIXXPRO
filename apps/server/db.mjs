@@ -66,6 +66,12 @@ export function openDatabase(path){
     try{raw.exec(readFileSync(new URL('../../packages/db/migrations/014_billboard_map_fallbacks.sql',import.meta.url),'utf8'));raw.exec('COMMIT');}
     catch(error){raw.exec('ROLLBACK');raw.close();throw error;}
   }
+  // Temporary presentation grants never occupy a venue seat or create a user session.
+  raw.exec(`CREATE TABLE IF NOT EXISTS executive_displays(
+    token_hash TEXT PRIMARY KEY NOT NULL,
+    channel TEXT NOT NULL CHECK(channel IN ('general','cigar','golf')),
+    expires_at INTEGER NOT NULL
+  )`);
   return {raw,get:(sql,...v)=>raw.prepare(sql).get(...v),all:(sql,...v)=>raw.prepare(sql).all(...v),run:(sql,...v)=>raw.prepare(sql).run(...v),
     transaction(fn){raw.exec('BEGIN IMMEDIATE');try{const r=fn();if(r?.then)throw Error('Do not await inside a database transaction');raw.exec('COMMIT');return r;}catch(e){raw.exec('ROLLBACK');throw e;}},close:()=>raw.close()};
 }

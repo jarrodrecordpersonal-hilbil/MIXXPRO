@@ -126,7 +126,7 @@ async function playPreview(loadFeed,executive=false) {
   dialog.setAttribute('role','dialog');
   dialog.setAttribute('aria-label','MIXXWAVE feed preview');
   dialog.innerHTML=`<video controls playsinline muted preload="auto" aria-label="Channel video"></video>
-    <div class="feed-brand">MIXX<span>WAVE</span><small>Preview</small></div>
+    <div class="feed-brand">MIXX<span>WAVE</span><small>${executive?'Executive MVP':'Preview'}</small></div>
     <button class="feed-close" type="button" aria-label="Close preview" autofocus>×</button>
     <div class="feed-message"><span role="status">Opening your feed…</span>
       <button type="button" hidden>Play</button></div>`;
