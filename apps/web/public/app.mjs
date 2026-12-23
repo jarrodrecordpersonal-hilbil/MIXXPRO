@@ -1,5 +1,5 @@
 import {selectScreen,selectChannel,channelVideos,mixVideos,screenStatus,programOverride,canRefreshConsole,dispatchScreenCommand} from '/screen-console.mjs';
-import {venueSetup} from '/venue-setup.mjs';
+import {venueSetup,pairingLink} from '/venue-setup.mjs';
 import {schedulePage,openScheduleEditor} from '/schedules.mjs';
 import {billboardPage,mountBillboards} from '/billboards.mjs';
 import {gameHostPage,mountGameHost} from '/game-host.mjs';
@@ -32,14 +32,21 @@ function empty(title,body,action='',i='tv'){return `<div class="empty">${icon(i)
 function stats(){const m=S.data.metrics;return `<div class="grid cols4 stats"><div class="panel metric"><span class="metric-label">TVs connected ${icon('tv')}</span><b class="metric-value">${S.data.tvs.filter(t=>t.online).length}<small> / ${S.data.tvs.length}</small></b><span class="metric-note">From current player heartbeats</span></div><div class="panel metric"><span class="metric-label">QR scans · 30 days ${icon('link')}</span><b class="metric-value">${m.scans.toLocaleString()}</b><span class="metric-note">Consented QR visits</span></div><div class="panel metric"><span class="metric-label">Attributed sales ${icon('chart')}</span><b class="metric-value">${money(m.salesCents)}</b><span class="metric-note">Net merchandise after refunds</span></div><div class="panel metric"><span class="metric-label">Your earnings · 30 days ${icon('glass')}</span><b class="metric-value">${money(m.earnedCents)}</b><span class="metric-note">Accrued share, not a paid balance</span></div></div>`;}
 function worldCards(selected,limit=8){return `<div class="worlds">${WORLDS.slice(0,limit).map(w=>{const count=S.data.library?.worlds.find(item=>item.id===w.id)?.availableCount||0;return `<button class="world ${selected.includes(w.id)?'selected':''}" type="button" data-action="world" data-id="${w.id}" aria-pressed="${selected.includes(w.id)}" ${!count?'disabled':''}><div class="world-body"><b>${h(w.name)} ${selected.includes(w.id)?icon('check'):''}</b><p>${count?`${count} available videos`:'No videos available'}</p></div></button>`;}).join('')}</div>`;}
 function home(){
+ if(connecting&&!S.data.tvs.some(t=>t.id===connecting.tvId)){
+   return `<section class="screen-console" data-screen-console><header class="console-heading"><div><h1>Screens</h1><p role="status">${h(connecting.name)} was paired. Waiting for screen details.</p></div>${button('Refresh','refresh-venue','secondary')}</header></section>`;
+ }
+ if(pairing||!S.data.tvs.length){
+   return venueSetup(S.data,{host:location.host,draft:pairing||{},icon,savedCount:mixVideos(S.data.library,S.data.venue.mix).length});
+ }
  const tv=selectScreen(S.data.tvs,S.screenId),library=S.data.library,worlds=library?.worlds||[],world=worlds.find(w=>w.id===S.channelId),status=screenStatus(tv),override=programOverride(tv),viewer=S.data.role==='viewer';
+ const waiting=connecting?.tvId===tv.id&&!tv.online&&Date.now()<connecting.until;
+ if(waiting)Object.assign(status,{label:'Connecting…',detail:'Keep the player open on your TV.'});
  const availableWorlds=worlds.filter(w=>w.availableCount>0),unavailableWorlds=worlds.filter(w=>!w.availableCount),isAdmin=S.session.user.role==='admin';
  const selectedVideos=channelVideos(library,S.channelId),available=override?tv.programming.availableCount:world?.availableCount||0;
  const activityUrl='/screens?'+new URLSearchParams({scope:'venue',venueId:S.venueId,...(tv?{tvId:tv.id}:{})});
  const disabled=!tv?.online||!available||S.busy||viewer,playLabel=override?'Play assigned content':`Play ${world?.name||'content'} on ${tv?.name||'screen'}`;
- return `<section class="screen-console" data-screen-console><header class="console-heading"><div><h1>Screens</h1><p>Choose a screen. Choose a channel. Press play.</p></div><div class="actions">${button(icon('plus')+' Add screen','pair','secondary')}${button('Refresh','refresh-venue','ghost')}</div></header>
- ${!tv?`<div class="console-empty">${icon('tv')}<h2>Connect your first screen</h2><p>On your TV or another browser tab, open <a href="/player/" target="_blank" rel="noopener">${h(location.host)}/player</a>. Then enter its six-digit code here.</p>${button('Enter pairing code','pair')}<p class="small">A Mac works for a playback test, too.</p></div>`:`
- <section class="console-step"><h2><span class="step-number">1</span> Choose screen</h2><div class="screen-picker" role="group" aria-label="Choose one screen">${S.data.tvs.map(t=>`<button type="button" class="screen-option ${t.id===tv.id?'selected':''}" data-action="screen-select" data-id="${h(t.id)}" aria-pressed="${t.id===tv.id}" ${S.busy?'disabled':''}>${icon('tv')}<span><strong>${h(t.name)}</strong><small>${t.online?'Connected':'Offline'}</small></span>${t.id===tv.id?icon('check'):''}</button>`).join('')}</div></section>
+ return `<section class="screen-console" data-screen-console><header class="console-heading"><div><h1>Screens</h1><p>${h(S.data.venue.name)}</p></div><div class="actions">${button(icon('plus')+' Add screen','pair','secondary')}${button('Refresh','refresh-venue','ghost')}</div></header>
+ <section class="console-step"><h2><span class="step-number">1</span> Choose screen</h2><div class="screen-picker" role="group" aria-label="Choose one screen">${S.data.tvs.map(t=>`<button type="button" class="screen-option ${t.id===tv.id?'selected':''}" data-action="screen-select" data-id="${h(t.id)}" aria-pressed="${t.id===tv.id}" ${S.busy?'disabled':''}>${icon('tv')}<span><strong>${h(t.name)}</strong><small>${t.online?(t.playing?'Playing':'Connected'):waiting&&t.id===tv.id?'Connecting…':'Offline'}</small></span>${t.id===tv.id?icon('check'):''}</button>`).join('')}</div></section>
  <div class="console-workspace"><section class="console-program"><h2><span class="step-number">2</span> Choose content</h2>
  ${!library?'<div class="console-notice">Content availability could not be loaded. Refresh before starting playback.</div>':''}
  ${override?`<div class="console-notice"><strong>${h(override.name)} controls this screen.</strong><p>${h(tv.programming.worldNames?.join(', ')||'Assigned programming')} · ${tv.programming.availableCount} available videos. ${override.source==='schedule'?'Change the schedule to choose a different channel.':'Remove the saved playback setup to choose channels manually.'}</p><div class="actions">${override.source==='schedule'?button('Open schedule','nav','secondary small','data-page="schedule"'):button('Remove saved setup','screen-manual','secondary small',viewer||S.busy?'disabled':'')}</div></div>`:''}
@@ -48,12 +55,12 @@ function home(){
  ${availableWorlds.length&&unavailableWorlds.length?`<details class="console-unavailable"><summary>${unavailableWorlds.length} channels without videos</summary><p>${unavailableWorlds.map(w=>h(w.name)).join(' · ')}</p></details>`:''}
  ${!override&&selectedVideos.length?`<details class="console-video-list"><summary>View ${selectedVideos.length} available video${selectedVideos.length===1?'':'s'}</summary><ul>${selectedVideos.map(v=>`<li><span>${h(v.title)}</span>${v.duration?`<small>${Math.ceil(v.duration/60)} min</small>`:''}</li>`).join('')}</ul></details>`:''}
  <div class="console-play"><h2><span class="step-number">3</span> Play on this screen</h2>${button(icon('play')+h(playLabel),'screen-play','console-play-button',disabled?'disabled':'')}
- <p class="small">${viewer?'View only. Ask a venue owner or manager to start playback.':!tv.online?'This screen is offline. Open its player to connect.':!available?(availableWorlds.length?'Choose a channel with available videos.':'Add playable videos to start this screen.'):'Only '+h(tv.name)+' will change.'}</p></div></section>
- <aside class="console-monitor" aria-label="Selected screen status"><div class="monitor-label">${icon('tv')} ${h(tv.name)}</div><div class="playback-state ${status.tone}"><span class="status-dot"></span>${h(status.label)}</div><h3>${h(status.detail)}</h3><p class="small">${tv.last_seen?'Last check-in '+new Date(tv.last_seen).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'}):'Waiting for the screen to check in.'}</p>
+ <p class="small">${viewer?'View only. Ask a venue owner or manager to start playback.':waiting?'Waiting for the TV to check in…':!tv.online?'Reopen '+h(location.host)+'/player/ on this TV.':!available?(availableWorlds.length?'Choose a channel with available videos.':'Add playable videos to start this screen.'):'Only this screen will change.'}</p></div></section>
+ <aside class="console-monitor" aria-label="Selected screen status"><div class="monitor-label">${icon('tv')} ${h(tv.name)}</div><div role="status" class="playback-state ${status.tone}"><span class="status-dot"></span>${h(status.label)}</div><h3>${h(status.detail)}</h3><p class="small">${tv.last_seen?'Last check-in '+new Date(tv.last_seen).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'}):'Waiting for the screen to check in.'}</p>
  <div class="console-remote" role="group" aria-label="Remote for ${h(tv.name)}">${[['pause','Pause'],['next','Next']].map(([k,l])=>button(icon(k)+l,'screen-command','secondary',`data-kind="${k}" ${!tv.online||viewer||S.busy?'disabled':''}`)).join('')}${button('Mute','screen-command','secondary',`data-kind="mute" data-muted="true" ${!tv.online||viewer||S.busy?'disabled':''}`)}${button('Sound on','screen-command','secondary',`data-kind="mute" data-muted="false" ${!tv.online||viewer||S.busy?'disabled':''}`)}</div>
- <div class="console-feedback" role="status" aria-live="polite">${h(S.screenFeedback||commandNote(tv.lastCommand))}</div>
+ <div class="console-feedback" role="status" aria-live="polite">${h(S.screenFeedback||(waiting?'Screen paired. Waiting for a signal.':tv.lastCommand?commandNote(tv.lastCommand):''))}</div>
  <section class="console-ecosystem"><h3>Connect the experience</h3><p class="small">Publish a venue QR or review this screen’s playback.</p><div class="actions">${button('Guest experience','nav','secondary small','data-page="commerce"')}<a class="btn secondary small" href="${h(activityUrl)}" data-selected-screen-activity>Screen activity</a></div></section>
- <details class="console-settings"><summary>Screen settings</summary><div class="actions">${button('Rename or disconnect','edit-tv','secondary small',`data-id="${h(tv.id)}"`)}<button class="btn secondary small" type="button" data-playback-settings>Playback settings</button>${button('Volume controls','tv-remote','secondary small',`data-id="${h(tv.id)}"`)}</div><p class="small">${h(tv.programming?.sourceName||'Screen programming')}</p></details></aside></div>`}</section>`;
+ <details class="console-settings"><summary>Screen settings</summary><div class="actions">${button('Rename or disconnect','edit-tv','secondary small',`data-id="${h(tv.id)}"`)}<button class="btn secondary small" type="button" data-playback-settings>Playback settings</button>${button('Volume controls','tv-remote','secondary small',`data-id="${h(tv.id)}"`)}</div><p class="small">${h(tv.programming?.sourceName||'Screen programming')}</p></details></aside></div></section>`;
 }
 function commandNote(command){if(!command)return 'No recent command.';const labels={pending:'Command sent · waiting for screen',applied:'Command received by screen',blocked:'Screen could not apply command',offline:'Screen offline'};return (labels[command.status]||'Last command: '+command.status)+(command.detail?' · '+command.detail:'');}
 async function runScreenCommand(kind){
@@ -93,7 +100,7 @@ function adminPage(){const a=S.admin;if(!a)return header('Network admin','Loadin
  <details class="admin-section"><summary>Installation approvals <span>Review venue installation requests</span></summary>${a.contracts.map(c=>`<div class="list-row"><div><b>${h(c.venue_name)}</b><p>${c.years} years · ${c.tvs} screens</p></div>${c.status==='requested'?button('Review','approve-contract','secondary small',`data-id="${c.id}"`):`<span class="badge">${h(c.status)}</span>`}</div>`).join('')||'<p class="small section">No installation requests.</p>'}</details>
  <details class="admin-section"><summary>Finance & audit <span>External payout records and recent changes</span></summary><div class="actions section">${button('Record external payout','payout','secondary small')}</div>${a.audit.slice(0,12).map(item=>`<div class="list-row"><span class="small">${h(item.action)}</span><span class="small">${date(item.created_at)}</span></div>`).join('')}</details>`;}
 function brandPage(){const b=S.brands;if(!b)return header('What your campaign actually did.','Loading…');return header('What your campaign actually did.','Campaign-scoped reporting. No invented audience counts.')+`<div class="alert">${h(b.measurement)}</div><section class="section panel">${b.campaigns.length?`<div class="table-wrap"><table><thead><tr><th>Campaign</th><th>Reported screen-hours</th><th>QR scans</th><th>Attributed sales</th><th>Audience dwell</th></tr></thead><tbody>${b.campaigns.map(c=>`<tr><td>${h(c.name)}</td><td>${(c.seconds/3600).toFixed(2)}</td><td>${c.scans}</td><td>${money(c.salesCents)}</td><td>Not measured</td></tr>`).join('')}</tbody></table></div>`:empty('No campaigns in this account.','This report shows delivered campaign activity once a campaign is assigned to your account. Venue playback is available in MIXDATA.','','chart')}</section>`;}
-function renderAuth(){const signup=S.auth==='signup'&&S.config?.signups;$('#app').innerHTML=`<div class="auth"><aside class="auth-story"><div class="wordmark simple-wordmark">MIXX<span>WAVE</span></div><div><div class="eyebrow" style="color:#b6c5ab">PROGRAMMING FOR YOUR VENUE</div><h1>Your screens.<br>Your kind of stories.</h1><p>Venue video, local experiences and live events. Simple controls on your phone.</p><ol class="entry-steps"><li><strong>Choose your MIXX</strong><span>Bourbon, golf, travel and more.</span></li><li><strong>Connect a screen</strong><span>Open the player on a compatible TV browser and pair its code from your dashboard.</span></li><li><strong>Connect the experience</strong><span>Add a MIXX Map offer or challenge, or host a live event.</span></li></ol><a class="entry-player" href="/player/">On your TV? Pair a screen <span aria-hidden="true">↗</span></a></div><small style="color:#b6c5ab">Ad-supported programming. Your compatible hardware.</small></aside><main class="auth-form" id="main"><div class="wordmark simple-wordmark">MIXX<span>WAVE</span></div><div class="auth-steps">${S.config?.demo?'Local pilot · test content only':'Venue access'}</div><h2>${signup?'Create a venue':'Venue sign in'}</h2><p>${signup?'Create an account, choose your MIXX, then pair your TV. No payment required.':'Use your WAVE account to manage programming and connected screens.'}</p><form id="auth-form" data-form="auth">${signup?`<div class="grid cols2"><label class="field"><span class="label">Your name</span><input name="name" autocomplete="name" required maxlength="80" placeholder="Jordan"></label><label class="field"><span class="label">Venue name</span><input name="venueName" autocomplete="organization" required maxlength="80" placeholder="Oak & Ember"></label></div>`:''}<label class="field"><span class="label">Venue account email</span><input name="email" type="email" autocomplete="email" required placeholder="you@yourvenue.com"></label><label class="field"><span class="label">Venue account password ${signup?'· 12 characters minimum':''}</span><input name="password" type="password" autocomplete="${signup?'new-password':'current-password'}" required ${signup?'minlength="12"':''} maxlength="200"></label>${signup?`<div class="grid cols2"><label class="field"><span class="label">Venue type</span><select name="type"><option value="golf">Golf club</option><option value="bourbon-bar">Bourbon bar</option><option value="cigar">Cigar lounge</option><option value="steakhouse">Steakhouse</option><option value="other">Other venue</option></select></label><label class="field"><span class="label">Timezone</span><select name="timezone">${['America/Chicago','America/New_York','America/Denver','America/Los_Angeles','America/Phoenix','America/Anchorage','Pacific/Honolulu','Europe/London','UTC'].map(t=>`<option>${t}</option>`).join('')}</select></label></div>`:''}<div class="form-error" role="alert"></div><button class="btn" type="submit">${signup?'Create my venue':'Sign in to venue'} ${icon('arrow')}</button></form>${S.config?.signups?`<button class="auth-switch" data-action="auth-switch">${signup?'Already have a venue? Sign in':'Create a venue'}</button>`:''}<p class="auth-note">${signup?'Free service uses your own compatible hardware. Funded installation requires an approved 5- or 10-year agreement.':'Need help signing in? Ask your MIXXWAVE administrator to restore access. Email password recovery is not available in this pilot.'}</p><nav class="access-links" aria-label="Other MIXXWAVE entrances"><a href="/play">Join a live event</a><a href="/player/">Pair a screen</a><a class="access-directory" href="https://bourbongames.com/access">MIXX access</a></nav></main></div>`;}
+function renderAuth(){const signup=S.auth==='signup'&&S.config?.signups;$('#app').innerHTML=`<div class="auth"><aside class="auth-story"><div class="wordmark simple-wordmark">MIXX<span>WAVE</span></div><div><div class="eyebrow" style="color:#b6c5ab">PROGRAMMING FOR YOUR VENUE</div><h1>Your screens.<br>Your kind of stories.</h1><p>Venue video, local experiences and live events. Simple controls on your phone.</p><ol class="entry-steps"><li><strong>Choose your MIXX</strong><span>Bourbon, golf, travel and more.</span></li><li><strong>Connect a screen</strong><span>Open the player on a compatible TV browser and pair its code from your dashboard.</span></li><li><strong>Connect the experience</strong><span>Add a MIXX Map offer or challenge, or host a live event.</span></li></ol><a class="entry-player" href="/player/">On your TV? Pair a screen <span aria-hidden="true">↗</span></a></div><small style="color:#b6c5ab">Ad-supported programming. Your compatible hardware.</small></aside><main class="auth-form" id="main"><div class="wordmark simple-wordmark">MIXX<span>WAVE</span></div><div class="auth-steps">${S.config?.demo?'Local pilot · test content only':'Venue access'}</div><h2>${signup?'Create a venue':'Venue sign in'}</h2><p>${signup?'Create an account to connect your TV and choose a channel. No payment required.':pairing?.scanned?'Your TV code is ready. Sign in to confirm the screen and choose a channel.':pairing?'Sign in to connect a screen and choose a channel.':'Use your WAVE account to manage programming and connected screens.'}</p><form id="auth-form" data-form="auth">${signup?`<div class="grid cols2"><label class="field"><span class="label">Your name</span><input name="name" autocomplete="name" required maxlength="80" placeholder="Jordan"></label><label class="field"><span class="label">Venue name</span><input name="venueName" autocomplete="organization" required maxlength="80" placeholder="Oak & Ember"></label></div>`:''}<label class="field"><span class="label">Venue account email</span><input name="email" type="email" autocomplete="email" required placeholder="you@yourvenue.com"></label><label class="field"><span class="label">Venue account password ${signup?'· 12 characters minimum':''}</span><input name="password" type="password" autocomplete="${signup?'new-password':'current-password'}" required ${signup?'minlength="12"':''} maxlength="200"></label>${signup?`<div class="grid cols2"><label class="field"><span class="label">Venue type</span><select name="type"><option value="golf">Golf club</option><option value="bourbon-bar">Bourbon bar</option><option value="cigar">Cigar lounge</option><option value="steakhouse">Steakhouse</option><option value="other">Other venue</option></select></label><label class="field"><span class="label">Timezone</span><select name="timezone">${['America/Chicago','America/New_York','America/Denver','America/Los_Angeles','America/Phoenix','America/Anchorage','Pacific/Honolulu','Europe/London','UTC'].map(t=>`<option>${t}</option>`).join('')}</select></label></div>`:''}<div class="form-error" role="alert"></div><button class="btn" type="submit">${signup?'Create my venue':'Sign in to venue'} ${icon('arrow')}</button></form>${S.config?.signups?`<button class="auth-switch" data-action="auth-switch">${signup?'Already have a venue? Sign in':'Create a venue'}</button>`:''}<p class="auth-note">${signup?'Free service uses your own compatible hardware. Funded installation requires an approved 5- or 10-year agreement.':'Need help signing in? Ask your MIXXWAVE administrator to restore access. Email password recovery is not available in this pilot.'}</p><nav class="access-links" aria-label="Other MIXXWAVE entrances"><a href="/play">Join a live event</a><a href="/player/">Pair a screen</a><a class="access-directory" href="https://bourbongames.com/access">MIXX access</a></nav></main></div>`;}
 let disposeGameHost=()=>{},disposeBillboards=()=>{};
 function render(){
   const menuOpen=!!document.querySelector('.sidebar.open'),settingsOpen=!!document.querySelector('nav [data-stream-settings]')?.open;
@@ -110,10 +117,22 @@ function render(){
   if(S.page==='games'&&S.data)disposeGameHost=mountGameHost({root:document.querySelector('[data-game-host]'),api,demo:S.config.demo,isAdmin:S.session.user.role==='admin',onNavigate:navigate});
   if(S.data?.role==='viewer')for(const control of document.querySelectorAll('#app [data-action]'))if(venueWrites.has(control.dataset.action))control.disabled=true;
 }
-async function loadData(reset=false){if(S.venueId){S.data=await api('/venue');if(reset){S.draft=clone(S.data.venue.mix);S.theme=S.data.venue.theme;S.accent=S.data.venue.accent;S.screenId='';S.channelId='';S.screenFeedback='';}
- const tv=selectScreen(S.data.tvs,S.screenId);S.screenId=tv?.id||'';S.channelId=selectChannel(S.data.library?.worlds,S.channelId,tv?.programming?.mix||S.data.venue.mix);if(reset)S.selected=new Set(tv?[tv.id]:[]);else S.selected=new Set([...S.selected].filter(id=>S.data.tvs.some(t=>t.id===id)));}}
+async function loadData(reset=false){
+ const venueId=S.venueId,session=S.session;
+ if(!venueId)return;
+ const data=await api('/venue');
+ if(S.venueId===venueId&&S.session===session)updateVenue(data,reset);
+}
+function updateVenue(data,reset=false){
+ S.data=data;
+ if(connecting){
+   if(!data.tvs.some(t=>t.id===connecting.tvId))return;
+   if(Date.now()>=connecting.until)connecting=null;
+ }
+ if(reset){S.draft=clone(S.data.venue.mix);S.theme=S.data.venue.theme;S.accent=S.data.venue.accent;S.screenId='';S.channelId='';S.screenFeedback='';}
+ const tv=selectScreen(S.data.tvs,S.screenId);S.screenId=tv?.id||'';S.channelId=selectChannel(S.data.library?.worlds,S.channelId,tv?.programming?.mix||S.data.venue.mix);if(reset)S.selected=new Set(tv?[tv.id]:[]);else S.selected=new Set([...S.selected].filter(id=>S.data.tvs.some(t=>t.id===id)));}
 async function loadPage(){if(S.page==='revenue')S.revenue=await api('/revenue');if(S.page==='billing')S.billing=await api('/billing');if(S.page==='admin'){const [a,e]=await Promise.all([api('/admin'),api('/admin/environments')]);S.admin={...a,environments:e.environments};}if(S.page==='brands')S.brands=await api('/brands');}
-async function navigate(page){if(page===S.page)return;if(S.page==='commerce'&&disposeBillboards.canLeave?.()===false)return;document.querySelector('.sidebar')?.classList.remove('open');S.page=page;if(['home','tvs'].includes(page))await loadData();await loadPage();render();window.scrollTo({top:0,behavior:'instant'});}
+async function navigate(page){if(page===S.page)return;if(S.page==='commerce'&&disposeBillboards.canLeave?.()===false)return;document.querySelector('.sidebar')?.classList.remove('open');connecting=null;pairing=null;S.page=page;if(['home','tvs'].includes(page))await loadData();await loadPage();render();window.scrollTo({top:0,behavior:'instant'});}
 async function start(){S.config=await api('/config');try{S.session=await api('/session');if(!S.session.venues.some(v=>v.id===S.venueId))S.venueId=S.session.venues[0]?.id||'';localStorage.setItem('mixx-venue',S.venueId);await loadData(true);if(!S.venueId)S.page=S.session.user.role==='brand'?'brands':'admin';await loadPage();}catch(e){if(e.status!==401)toast(e.message,true);S.session=null;}render();}
 function modal(title,content,formType,buttons='Save'){const d=$('#dialog');d.innerHTML=`<div class="dialog-head"><h2 id="dialog-title">${title}</h2><button data-action="close" aria-label="Close dialog">${icon('close')}</button></div>${formType?`<form data-form="${formType}">${content}<div class="form-error" role="alert"></div><div class="dialog-actions">${button('Cancel','close','secondary')}<button class="btn" type="submit">${buttons}</button></div></form>`:content}`;d.showModal();}
 function field(label,name,value='',type='text',extra=''){return `<label class="field"><span class="label">${label}</span><input name="${name}" type="${type}" value="${h(value)}" ${extra}></label>`;}
@@ -123,15 +142,131 @@ function audioStatus(rows){return rows.map(row=>`${h(row.tvName||S.data.tvs.find
 function setAudioStatus(target,rows){const value=audioStatus(rows);if(target?.dataset.shared!==undefined){S.audioStatus=value;const live=document.querySelector('[data-audio-status][data-shared]');if(live)live.innerHTML=value;}else if(target?.isConnected)target.innerHTML=value;}
 async function trackAudio(commands,target){if(!target)return;let rows=commands;setAudioStatus(target,rows);const ids=commands.map(c=>c.id).join(',');for(let n=0;n<20&&rows.some(r=>r.status==='pending');n++){await new Promise(resolve=>setTimeout(resolve,750));const result=await api('/commands/status?ids='+encodeURIComponent(ids));rows=result.commands;setAudioStatus(target,rows);}return rows;}
 async function sendAudio(kind,ids,volume,target){if(!ids.length){toast('Select at least one TV.',true);return;}const body={kind,ids};if(kind==='volume')body.volume=Math.max(0,Math.min(100,Number(volume)));else body.muted=!!volume;const queued=await api('/commands',body);await trackAudio(queued.commands,target);}
-function showPair(){modal('Add screen',`<ol class="bullets"><li>Open <b>${h(location.origin)}/player/</b> on the TV’s browser or HDMI-connected player.</li><li>Read the six-digit code on that screen.</li><li>Enter it below and give your TV a name.</li></ol>${field('Screen pairing code','code','','text','required inputmode="numeric" pattern="[0-9]{6}" maxlength="6" placeholder="123456"')}${field('TV name','name','','text','required maxlength="60" placeholder="Main bar"')}${field('Group (optional)','group','','text','maxlength="40" placeholder="Dining room"')}`, 'pair','Connect screen');}
+// Pairing stays in memory only. Opening a scan still requires a signed-in
+// owner or manager and explicit confirmation on the current venue.
+function readSetupLink(){
+  const link=pairingLink(location.hash);
+  if(!link)return null;
+  history.replaceState(history.state,'',location.pathname+location.search);
+  return {...link,scanned:link.code};
+}
+let pairing=readSetupLink(), connecting=null;
+function showPair(draft={}){
+  if(S.busy)return;
+  connecting=null;
+  pairing=draft;
+  S.page='home';
+  document.querySelector('.sidebar')?.classList.remove('open');
+  render();
+  window.scrollTo(0,0);
+}
+window.addEventListener('hashchange',()=>{
+  const draft=readSetupLink();
+  if(!draft||S.busy)return;
+  if(!S.session){pairing=draft;renderAuth();return;}
+  if(!S.data||$('#dialog').open||disposeBillboards.canLeave?.()===false)return;
+  showPair(draft);
+});
+function rememberPair(form){
+  pairing={...pairing,...Object.fromEntries(new FormData(form)),expanded:form.querySelector('details').open};
+}
+document.addEventListener('input',event=>{
+  const form=event.target.closest('[data-form="pair"]');
+  if(!form)return;
+  if(event.target.name==='code'){
+    event.target.value=event.target.value.replace(/[^0-9]/g,'');
+    if(pairing?.scanned&&event.target.value!==pairing.scanned){
+      pairing.scanned='';
+      form.closest('.setup-panel').querySelector('.setup-guide p').textContent='Manual entry';
+    }
+  }
+  form.querySelector('.form-error').textContent='';
+  rememberPair(form);
+});
+document.addEventListener('paste',event=>{
+  if(!event.target.matches('[data-form="pair"] input[name="code"]'))return;
+  const digits=event.clipboardData?.getData('text').replace(/[\s-]/g,'');
+  if(!/^\d{6}$/.test(digits||''))return;
+  event.preventDefault();
+  event.target.value=digits;
+  event.target.dispatchEvent(new Event('input',{bubbles:true}));
+});
+async function connectScreen(form){
+  if(S.busy||S.data?.role==='viewer'||S.page!=='home'||!S.venueId)return;
+  const venueId=S.venueId, session=S.session;
+  const body=Object.fromEntries(new FormData(form));
+  const submit=form.querySelector('button[type="submit"]'),label=submit.innerHTML;
+  const error=form.querySelector('.form-error');
+  const controls=form.querySelectorAll('button,input,select');
+  error.textContent='';
+  S.busy=true;
+  controls.forEach(control=>control.disabled=true);
+  submit.textContent='Connecting…';
+  try{
+    const {tvId}=await api('/tvs/claim',body);
+    if(session!==S.session||venueId!==S.venueId)return;
+    // A successful claim consumes the code. Never ask to submit it again
+    // if a later venue refresh fails or the first check-in takes time.
+    pairing=null;
+    S.screenId=tvId;
+    S.selected=new Set([tvId]);
+    S.channelId='';
+    S.screenFeedback='';
+    connecting={venueId,tvId,name:body.name,until:Date.now()+20000};
+    try{await loadData();}catch{ /* Retry status below without re-claiming. */ }
+  }catch(err){
+    error.textContent=err.message;
+    controls.forEach(control=>control.disabled=false);
+    submit.innerHTML=label;
+    if(err.status===400&&/code/i.test(err.message)){
+      error.textContent+=' Enter the current code on your TV.';
+      form.elements.code.focus();
+      form.elements.code.select();
+    }
+  }finally{
+    S.busy=false;
+    if(connecting&&session===S.session&&venueId===S.venueId&&S.page==='home'){
+      render();
+      window.scrollTo(0,0);
+      watchScreen(connecting);
+    }
+  }
+}
+async function watchScreen(target){
+  const current=()=>!!target&&connecting===target&&S.page==='home'&&S.venueId===target.venueId&&S.screenId===target.tvId&&S.session;
+  while(current()){
+    const tv=S.data.tvs.find(t=>t.id===target.tvId);
+    if(tv?.online&&(tv.playing||!tv.programming?.availableCount)){connecting=null;return;}
+    if(Date.now()>=target.until){
+      if(tv)connecting=null;
+      if(!S.busy&&!$('#dialog').open&&canRefreshConsole(document.activeElement))render();
+      return;
+    }
+    await new Promise(resolve=>setTimeout(resolve,1800));
+    if(!current())return;
+    if(S.busy||$('#dialog').open||document.querySelector('.playback-controls-overlay')||!canRefreshConsole(document.activeElement))continue;
+    try{
+      const data=await api('/venue');
+      if(!current())return;
+      if(S.busy||$('#dialog').open||!canRefreshConsole(document.activeElement))continue;
+      if(data.tvs.some(t=>t.id===target.tvId)){
+        updateVenue(data);
+        render();
+      }
+    }catch{ /* A transient status fetch must not turn pairing into a failure. */ }
+  }
+}
+
 function download(content,type,name){const url=URL.createObjectURL(new Blob([content],{type})),a=document.createElement('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}
 let pendingApply={};
 document.addEventListener('click',async e=>{
   const el=e.target.closest('[data-action]');if(!el||el.disabled)return;const a=el.dataset.action;
   if(S.data?.role==='viewer'&&venueWrites.has(a)){toast('View only. A venue owner or manager can change playback.',true);return;}
   try{
+    if(S.busy&&$('[data-form="pair"]')&&el.closest('.shell')&&a!=='menu')return;
     if(a==='nav')return await navigate(el.dataset.page);
-    if(a==='screen-select'){S.screenId=el.dataset.id;S.selected=new Set([S.screenId]);S.channelId=selectChannel(S.data.library?.worlds,'',selectScreen(S.data.tvs,S.screenId)?.programming?.mix);S.screenFeedback='';render();return;}
+    if(a==='cancel-pair'){pairing=null;render();return;}
+    if(a==='screen-select'){connecting=null;S.screenId=el.dataset.id;S.selected=new Set([S.screenId]);S.channelId=selectChannel(S.data.library?.worlds,'',selectScreen(S.data.tvs,S.screenId)?.programming?.mix);S.screenFeedback='';render();return;}
     if(a==='screen-channel'){S.channelId=el.dataset.id;render();return;}
     if(a==='screen-manual'){
       const tv=selectScreen(S.data.tvs,S.screenId),venueId=S.venueId;if(!tv||S.busy)return;
@@ -146,8 +281,14 @@ document.addEventListener('click',async e=>{
     if(a==='menu'){document.querySelector('.sidebar').classList.toggle('open');return;}
     if(a==='close'){$('#dialog').close();return;}
     if(a==='auth-switch'){S.auth=S.auth==='signup'?'login':'signup';render();return;}
-    if(a==='logout'){if(S.page==='commerce'&&disposeBillboards.canLeave?.()===false)return;await api('/auth/logout',{});S.session=null;S.data=null;S.auth='login';render();return;}
-    if(a==='refresh-venue'){el.disabled=true;await loadData();render();return;}
+    if(a==='logout'){if(S.page==='commerce'&&disposeBillboards.canLeave?.()===false)return;await api('/auth/logout',{});S.session=null;S.data=null;pairing=null;connecting=null;S.page='home';S.auth='login';render();return;}
+    if(a==='refresh-venue'){
+      const form=$('[data-form="pair"]');
+      if(form)rememberPair(form);
+      el.disabled=true;
+      try{await loadData();if(!S.busy)render();}finally{el.disabled=false;}
+      return;
+    }
     if(a==='open-player'){window.open('/player/','_blank','noopener');return;}
     if(a==='world'){
       if(S.page==='home'){S.draft={...clone(defaultMix),worlds:{[el.dataset.id]:'normal'}};return await navigate('mixx');}
@@ -179,7 +320,7 @@ document.addEventListener('click',async e=>{
     if(a==='billing-portal'){location.href=(await api('/billing/portal',{})).url;return;}
     if(a==='contract'){modal('Request an installation review.',`<input type="hidden" name="years" value="${el.dataset.years}"><p><b>${el.dataset.years}-year partner agreement</b></p><ul class="bullets"><li>We review your venue and hardware requirements.</li><li>Equipment funding requires a signed, approved agreement.</li><li>This request is not a contract or a promise of coverage.</li></ul>${field('How many TVs?','tvs',Math.max(1,S.data.tvs.length),'number','required min="1" max="100"')}`,'contract','Submit request');return;}
     if(a==='new-venue'){modal('Add another venue.',`${field('Venue name','name','','text','required maxlength="80"')}${select('Venue type','type',[['golf','Golf club'],['bourbon-bar','Bourbon bar'],['cigar','Cigar lounge'],['steakhouse','Steakhouse'],['other','Other']])}${field('Timezone','timezone',S.data?.venue.timezone||'America/Chicago','text','required')}`,'venue','Create venue');return;}
-    if(a==='support'){modal('Let’s get the TV connected.',`<ol class="bullets"><li>Open <b>${h(location.origin)}/player/</b> on a supported browser attached to the TV.</li><li>Choose Screens → Add screen and enter its six-digit code.</li><li>Select the screen, choose an available channel, and press Play.</li><li>Click Enable playback on the TV if its browser asks for permission.</li><li>Use Ethernet when available. Keep power and the player running.</li></ol><div class="alert section">Use Guest experience to publish a venue QR for a MIXX Map offer or challenge. Screen activity shows the playback record you can use in MIXX Trade.</div>`);return;}
+    if(a==='support'){modal('Let’s get the TV connected.',`<ol class="bullets"><li>Open <b>${h(location.origin)}/player/</b> on a supported browser attached to the TV.</li><li>Scan the QR code with your phone, or enter the six digits on Screens. For another TV, choose Add screen.</li><li>Check the venue and channel, then choose Connect &amp; play.</li><li>Click Enable playback on the TV if its browser asks for permission.</li><li>Use Ethernet when available. Keep power and the player running.</li></ol><div class="alert section">Use Guest experience to publish a venue QR for a MIXX Map offer or challenge. Screen activity shows the playback record you can use in MIXX Trade.</div>`);return;}
     if(a==='import-bunny'){el.disabled=true;const r=await api('/admin/media/import',{page:1});await loadPage();render();toast(`${r.added} videos imported as drafts. Library total: ${r.totalItems||0}.`);return;}
     if(a==='demo-content'){await api('/admin/demo-content',{});await loadPage();render();toast('Test films loaded. They are explicitly labeled as samples.');return;}
     if(a==='edit-content'){const c=S.admin.content.find(c=>c.id===el.dataset.id),worlds=JSON.parse(c.worlds);modal('Prepare this video.',`<input type="hidden" name="id" value="${c.id}">${field('Title','title',c.title,'text','required maxlength="160"')}<span class="label">Content worlds</span><div class="options">${WORLDS.map(w=>`<label class="check"><input type="checkbox" name="world" value="${w.id}" ${worlds.includes(w.id)?'checked':''}>${h(w.name)}</label>`).join('')}</div>${field('Subcategory tags (comma separated)','tags',JSON.parse(c.tags).join(', '))}<div class="grid cols2">${select('Status','status',[['draft','Draft'],['published','Published']],c.status)}${select('MP4 resolution','resolution',[['360','360p'],['480','480p'],['720','720p'],['1080','1080p']],String(c.resolution))}</div>${[['clean','Clean language/content',c.clean],['premiumOnly','Premium-only',c.premium_only],['sponsor','Sponsored video',c.sponsor],['rightsConfirmed','Venue exhibition + local-cache rights confirmed',c.rights_confirmed]].map(([n,l,v])=>`<label class="check"><input type="checkbox" name="${n}" ${v?'checked':''}>${l}</label>`).join('')}${field('Rights expiration (optional)','rightsUntil',c.rights_until?new Date(c.rights_until).toISOString().slice(0,10):'','date')}<p class="small">Publishing checks Bunny encoding and MP4 accessibility. Drafts are never sent to TVs.</p>`,'content','Save video');return;}
@@ -191,24 +332,36 @@ document.addEventListener('click',async e=>{
 });
 document.addEventListener('input',e=>{if(e.target.matches('[data-player-volume]')){S.playerVolume=Number(e.target.value);const scope=e.target.closest('.player-audio-remote');if(scope)scope.querySelector('[data-volume-output]').textContent=e.target.value+'%';}});
 document.addEventListener('change',async e=>{try{
-  if(e.target.id==='venue-select'){if(S.page==='commerce'&&disposeBillboards.canLeave?.()===false){e.target.value=S.venueId;return;}disposeGameHost();disposeBillboards();S.venueId=e.target.value;localStorage.setItem('mixx-venue',S.venueId);await loadData(true);await loadPage();render();}
+  if(e.target.id==='venue-select'){if(S.page==='commerce'&&disposeBillboards.canLeave?.()===false){e.target.value=S.venueId;return;}if(S.busy){e.target.value=S.venueId;return;}
+   const previous=S.venueId;
+   S.busy=true;
+   try{
+     S.venueId=e.target.value;
+     const data=await api('/venue');
+     disposeGameHost();disposeBillboards();
+     connecting=null;
+     pairing=pairing?{code:pairing.code,scanned:pairing.scanned}:null;
+     updateVenue(data,true);
+     localStorage.setItem('mixx-venue',S.venueId);
+   }catch(error){S.venueId=previous;e.target.value=previous;throw error;}
+   finally{S.busy=false;}
+   await loadPage();render();}
   if(e.target.id==='mix-length')S.draft.minutes=Number(e.target.value);
   if(e.target.id==='all-tvs'){S.selected=new Set(e.target.checked?S.data.tvs.map(t=>t.id):[]);render();}
   if(e.target.dataset.tvSelect){e.target.checked?S.selected.add(e.target.dataset.tvSelect):S.selected.delete(e.target.dataset.tvSelect);render();}
 }catch(e){toast(e.message,true);}});
 document.addEventListener('submit',async e=>{
-  const form=e.target.closest('[data-form]');if(!form)return;e.preventDefault();if(S.busy)return;S.busy=true;
+  const form=e.target.closest('[data-form]');if(!form)return;e.preventDefault();if(S.busy)return;if(form.dataset.form==='pair')return connectScreen(form);S.busy=true;
   const submit=form.querySelector('button[type=submit]');submit.disabled=true;const fd=new FormData(form),b=Object.fromEntries(fd),kind=form.dataset.form;
   const error=form.querySelector('.form-error');if(error)error.textContent='';
   try{
     if(kind==='auth'){if(S.auth==='signup'&&S.config.signups){b.referral_code=new URL(location.href).searchParams.get('ref')||'';await api('/auth/signup',b);}else await api('/auth/login',b);await start();return;}
-    if(kind==='pair'){const paired=await api('/tvs/claim',b);S.screenId=paired.tv?.id||paired.tvId||'';S.channelId='';S.page='home';}
     if(kind==='tv-edit')await api('/tvs/'+b.id,{name:b.name,group:b.group},'PATCH');
     if(kind==='targets'){const ids=fd.getAll('tv');if(!ids.length)throw Error('Select at least one TV.');const r=await api('/commands',{kind:b.kind,ids,...(b.kind==='apply'?pendingApply:{})});toast(r.message);}
     if(kind==='promotion')await api('/promotions',{kind:b.kind,title:b.title,description:b.description,startsAt:new Date(b.start).getTime(),endsAt:new Date(b.end).getTime()+86399000});
     if(kind==='contract'){const r=await api('/contracts',{years:Number(b.years),tvs:Number(b.tvs)});toast(r.message);}
     if(kind==='checkout'){const r=await api('/billing/checkout',{plan:b.plan,seats:Number(b.seats)});location.href=r.url;return;}
-    if(kind==='venue'){if(S.page==='commerce'&&disposeBillboards.canLeave?.()===false)return;const r=await api('/venues',b);S.venueId=r.venueId;await start();}
+    if(kind==='venue'){if(S.page==='commerce'&&disposeBillboards.canLeave?.()===false)return;const r=await api('/venues',b);pairing=null;connecting=null;S.venueId=r.venueId;await start();}
     if(kind==='content')await api('/admin/media/'+b.id,{title:b.title,worlds:fd.getAll('world'),tags:b.tags.split(',').map(t=>t.trim()).filter(Boolean),status:b.status,resolution:Number(b.resolution),clean:fd.has('clean'),premiumOnly:fd.has('premiumOnly'),sponsor:fd.has('sponsor'),rightsConfirmed:fd.has('rightsConfirmed'),rightsUntil:b.rightsUntil?new Date(b.rightsUntil).getTime()+86399000:null},'PATCH');
     if(kind==='archive'){const file=fd.get('file');if(file.size>5*1024**3)throw Error('Use R2 multipart tools for files larger than 5 GB.');const p=await api('/admin/archive-upload',{filename:file.name,contentType:file.type||'text/vtt'});submit.textContent='Uploading…';const r=await fetch(p.url,{method:'PUT',headers:p.headers,body:file});if(!r.ok)throw Error(`R2 returned ${r.status}. Check bucket CORS and credentials.`);toast('Original archived: '+p.key);}
     if(kind==='campaign')await api('/admin/campaigns',{...b,startsAt:new Date(b.start).getTime(),endsAt:new Date(b.end).getTime()+86399000,active:fd.has('active')});
@@ -217,7 +370,13 @@ document.addEventListener('submit',async e=>{
     $('#dialog').close();await loadData();await loadPage();render();if(!['targets','contract','archive','payout'].includes(kind))toast('Saved.');
   }catch(err){if(error)error.textContent=err.message;else toast(err.message,true);}finally{S.busy=false;if(submit.isConnected)submit.disabled=false;if(S.session&&S.page==='home'&&!$('#dialog').open)render();}
 });
-setInterval(async()=>{if(S.session&&S.venueId&&['home','tvs'].includes(S.page)&&!$('#dialog').open&&!S.busy&&!document.querySelector('[role="dialog"],.playback-controls-overlay')&&canRefreshConsole(document.activeElement)){try{await loadData();render();}catch(e){if(e.status===401){S.session=null;render();}}}},15000);
+setInterval(async()=>{if(S.session&&S.venueId&&['home','tvs'].includes(S.page)&&!$('#dialog').open&&!S.busy&&!connecting&&!document.querySelector('[role="dialog"],.playback-controls-overlay,[data-form="pair"]')&&canRefreshConsole(document.activeElement)){try{
+ const venueId=S.venueId,session=S.session,page=S.page;
+ const data=await api('/venue');
+ if(!S.busy&&!pairing&&!connecting&&!$('#dialog').open&&session===S.session&&venueId===S.venueId&&page===S.page&&canRefreshConsole(document.activeElement)){
+   updateVenue(data);render();
+ }
+ }catch(e){if(e.status===401){S.session=null;pairing=null;connecting=null;render();}}}},15000);
 const versionBrandLogo=()=>document.querySelectorAll('img[src="/mixxwave-logo.svg"]').forEach(image=>{image.src='/mixxwave-logo.svg?v=2';});
 new MutationObserver(versionBrandLogo).observe(document.getElementById('app'),{childList:true,subtree:true});versionBrandLogo();
 start().catch(e=>{document.querySelector('#app').textContent='Unable to open MIXXPRO. '+e.message;});

@@ -59,6 +59,36 @@ def wait(page, expression, timeout=30000):
 def records(page, store):
     return page.evaluate("async store => {const {all} = await import('/player/offline.mjs'); return (await all(store)).length;}", store)
 
+def connect_screen(page, name, number, code, channel='', scanned=False):
+    form = page.locator('[data-screen-console] [data-form="pair"]')
+    expect(form).to_be_visible()
+    expect(page.locator('#dialog')).not_to_be_visible()
+    pairing_code = form.locator('input[name="code"]')
+    if scanned:
+        expect(pairing_code).to_have_value(code)
+        expect(page).to_have_url(BASE+'/')
+    else:
+        pairing_code.fill(code)
+    screen_name = form.locator('input[name="name"]')
+    expect(screen_name).to_have_value(f'TV {number}')
+    screen_name.fill(name)
+    choice = form.locator('select[name="channelId"]')
+    if channel:
+        choice.select_option(value=channel)
+    else:
+        expect(choice).to_have_value('')  # Keep the venue's saved rotation.
+    group = form.locator('input[name="group"]')
+    if not group.is_visible():
+        form.locator('details').filter(has=page.locator('input[name="group"]')).locator('summary').click()
+    group.fill('Bar TVs')
+    with page.expect_response('**/api/tvs/claim') as claim:
+        form.locator('button[type="submit"]').click()
+    assert claim.value.status == 201, claim.value.text()
+    tv_id = claim.value.json()['tvId']
+    expect(form).not_to_be_visible(timeout=25000)
+    expect(page.locator(f'[data-action="screen-select"][data-id="{tv_id}"]')).to_have_attribute('aria-pressed','true')
+    return tv_id
+
 report = {'checks': checks, 'errors': errors,
           'method': 'Real Chromium navigation/HTTP, native IndexedDB and service-worker caching, browser offline emulation, persistent-profile restart. Isolated demo media only.',
           'liveProvidersTested': False, 'physicalTvTested': False}
@@ -127,10 +157,15 @@ with tempfile.TemporaryDirectory(prefix='mixxpro-native-') as temp:
                     page.locator('.nav-footer [data-action="logout"]').click()
                     expect(page.get_by_role('heading',name='Venue sign in',exact=True)).to_be_visible()
                     expect(page.locator('input[name="name"]')).to_have_count(0)
+                    page.goto(BASE + '/#pair=001234')
+                    expect(page.locator('.auth-form')).to_contain_text('Your TV code is ready')
+                    expect(page).to_have_url(BASE+'/')
                     page.get_by_label('Venue account email',exact=True).fill(venue_email)
                     page.get_by_label('Venue account password',exact=True).fill('native-browser-test-password-2026')
                     page.get_by_role('button',name='Sign in to venue',exact=True).click()
                     expect(page.get_by_role('heading',name='Screens',exact=True)).to_be_visible()
+                    expect(page.locator('[data-form="pair"] input[name="code"]')).to_have_value('001234')
+                    passed('A scanned code survives sign-in without automatically claiming a screen')
                     passed('Creating a venue remains explicit and Sign out returns to the existing-account sign-in form')
                     for primary in ['home','mixx','games']:
                         expect(page.locator(f'[data-page="{primary}"]').first).to_be_visible()
@@ -176,14 +211,10 @@ with tempfile.TemporaryDirectory(prefix='mixxpro-native-') as temp:
                     nav(page, 'mixx')
                     page.locator('[data-action="weight"][data-world="golf"][data-weight="normal"]').click()
                     page.locator('[data-action="apply-mix"]').click()
-                    page.locator('dialog input[name="code"]').fill(code)
-                    page.locator('dialog input[name="name"]').fill('Main Bar')
-                    page.locator('dialog input[name="group"]').fill('Bar TVs')
-                    with page.expect_response(lambda r: r.url.endswith('/api/tvs/claim')):
-                        page.locator('dialog button[type=submit]').click()
-                    expect(page.locator('#dialog')).not_to_be_visible()
+                    main_id = connect_screen(page, 'Main Bar', 1, code)
                     expect(page.get_by_role('heading', name='Screens', exact=True)).to_be_visible()
                     wait(player, "document.getElementById('video').currentTime>.2&&!document.getElementById('video').paused", timeout=25000)
+                    expect(page.locator('.console-monitor .playback-state')).to_contain_text('Playing',timeout=20000)
                     wait(player, "async()=>{const {all}=await import('/player/offline.mjs');return (await all('media')).some(m=>m.blob instanceof Blob&&m.blob.size>0);}", timeout=20000)
                     player.evaluate('navigator.serviceWorker.ready')
                     wait(player, 'navigator.serviceWorker.controller !== null')
@@ -198,7 +229,8 @@ with tempfile.TemporaryDirectory(prefix='mixxpro-native-') as temp:
                         if main_screen['online'] and main_screen['playing']:
                             break
                         time.sleep(.25)
-                    assert main_screen['online'] and main_screen['playing'], main_screen
+                    assert main_screen['id']==main_id and main_screen['online'] and main_screen['playing'], main_screen
+                    assert main_screen['programming']['mix']['worlds']==saved['venue']['mix']['worlds']
                     with page.expect_response(lambda r: r.url.endswith('/api/venue') and r.request.method=='GET') as refreshed:
                         page.locator('[data-action="refresh-venue"]').click()
                     fresh_screen=next(tv for tv in refreshed.value.json()['tvs'] if tv['id']==main_screen['id'])
@@ -223,13 +255,25 @@ with tempfile.TemporaryDirectory(prefix='mixxpro-native-') as temp:
                     wait(player2, "/^\\d{6}$/.test(document.getElementById('pair-code').textContent)")
                     code2 = player2.locator('#pair-code').inner_text()
                     page.locator('[data-action="pair"]').first.click()
-                    page.locator('dialog input[name="code"]').fill(code2)
-                    page.locator('dialog input[name="name"]').fill('Patio')
-                    page.locator('dialog input[name="group"]').fill('Bar TVs')
-                    with page.expect_response(lambda r: r.url.endswith('/api/tvs/claim')):
-                        page.locator('dialog button[type=submit]').click()
+                    expect(page.locator('[data-screen-console] [data-form="pair"]')).to_be_visible()
+                    expect(page.locator('#dialog')).not_to_be_visible()
+                    # Open the scan destination in a fresh document with the operator's session.
+                    page.goto('about:blank')
+                    page.set_viewport_size({'width':390,'height':844})
+                    page.goto(BASE + '/#pair=' + code2)
+                    patio_id = connect_screen(page, 'Patio', 2, code2, channel='food', scanned=True)
                     wait(player2, "document.getElementById('video').currentTime>.2&&!document.getElementById('video').paused", timeout=25000)
                     expect(page.get_by_role('heading', name='Screens', exact=True)).to_be_visible()
+                    expect(page.locator('.console-monitor .playback-state')).to_contain_text('Playing',timeout=20000)
+                    expect(page.locator('.console-monitor > h3')).to_contain_text('Food',timeout=20000)
+                    after = owner.request.get(BASE+'/api/venue',headers=headers).json()
+                    screens = {tv['id']:tv for tv in after['tvs']}
+                    assert set(screens)=={main_id, patio_id}
+                    assert screens[patio_id]['programming']['mix']['worlds']=={'food':'normal'}
+                    assert screens[main_id]['programming']['mix']==main_screen['programming']['mix']
+                    assert after['venue']['mix']==saved['venue']['mix']
+                    passed('The phone scan link prefills the TV code, clears the fragment and plays Food on Patio while Main Bar keeps the venue rotation')
+                    page.set_viewport_size({'width':1440,'height':1120})
                     console_checks(owner, page, player, player2, BASE, headers, OUT, passed, nav, wait)
                     nav(page,'tvs')
 
