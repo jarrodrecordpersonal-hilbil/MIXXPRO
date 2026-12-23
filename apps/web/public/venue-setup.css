@@ -115,3 +115,28 @@
 @media(max-width:650px) {
   .screen-option { scroll-margin-block:12px 170px; }
 }
+
+/* An optional, local watch action occupies the existing setup illustration. */
+.setup-guide .feed-launch { display:grid; justify-items:center; gap:12px; padding:0; background:none; color:#91ffdb; border:0; font:inherit; font-size:16px; font-weight:650; width:min(90%,228px); }
+.setup-guide .feed-launch .setup-tv { width:100%; display:block; }
+.setup-guide .feed-launch:hover span { text-decoration:underline; }
+@media(max-width:960px) {
+  .setup-guide .feed-launch { width:74px; margin-right:5px; gap:4px; font-size:14px; }
+}
+@media(max-width:360px) {
+  .setup-guide .feed-launch { width:50px; height:52px; display:grid; place-items:center; border:1px solid #4c8e80; border-radius:10px; line-height:1.1; }
+  .setup-guide .feed-launch .setup-tv { display:none; }
+}
+dialog.feed-preview { position:fixed; top:0; right:0; bottom:0; left:0; width:100%; height:100%; max-height:none; max-width:none; border:0; border-radius:0; margin:0; padding:0; overflow:hidden; color:white; background:#050808; }
+dialog.feed-preview::backdrop { background:#050808; }
+.feed-preview video { display:block; width:100%; height:100%; object-fit:contain; }
+.feed-preview .feed-brand,.feed-preview .feed-close { position:absolute; z-index:2; top:calc(14px + env(safe-area-inset-top)); color:white; background:rgba(6,17,17,.68); border:1px solid #ffffff29; border-radius:30px; }
+.feed-preview .feed-brand { left:calc(14px + env(safe-area-inset-left)); font-size:15px; line-height:22px; font-weight:850; letter-spacing:-.6px; padding:7px 14px; }
+.feed-preview .feed-brand span { color:#8ef1ca; }
+.feed-brand small { color:#e0e8e7; margin-left:12px; font-size:13px; font-weight:500; letter-spacing:0; }
+.feed-preview .feed-close { right:calc(14px + env(safe-area-inset-right)); font-size:28px; font-weight:400; width:46px; height:46px; line-height:1; }
+.feed-preview .feed-message:not([hidden]) { position:absolute; z-index:1; top:0; right:0; bottom:0; left:0; padding:24px; display:grid; place-items:center; align-content:center; gap:18px; text-align:center; background:radial-gradient(ellipse at center,#112f29,#050808 72%); }
+.feed-preview .feed-message span { font-size:18px; line-height:1.45; max-width:32ch; }
+.feed-message button { font-size:17px; font-weight:650; background:#8ef1ca; color:#082a22; padding:15px 36px; border:0; border-radius:28px; }
+.feed-preview button:focus-visible { outline:3px solid white; outline-offset:3px; }
+

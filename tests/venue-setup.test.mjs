@@ -34,3 +34,22 @@ test('venue setup counts only its billboards and distinguishes draft, scheduled,
   assert.equal((await request('/venue',{...b,venue:a.venue})).status,404);assert.equal((await request('/venue',null)).status,401);
  }finally{await app.close();}
 });
+
+import {previewMix,venueSetup} from '../apps/web/public/venue-setup.mjs';
+
+test('play here honors the saved rotation, falls back to playable video, and never edits defaults',()=>{
+ const mix={mode:'single',worlds:{golf:'normal'},subcategories:{},minutes:90,seed:7};
+ const venue={mix,name:'First venue'};
+ const library={worlds:[{id:'travel',name:'Travel',availableCount:0},{id:'bourbon',name:'Bourbon',availableCount:4},{id:'golf',name:'Golf',availableCount:2}]};
+ assert.equal(previewMix(venue,library,2),mix);
+ assert.deepEqual(previewMix(venue,library,2,'bourbon').worlds,{bourbon:'normal'});
+ assert.deepEqual(previewMix(venue,library,0).worlds,{bourbon:'normal'});
+ assert.deepEqual(previewMix(venue,library,0,'travel').worlds,{bourbon:'normal'});
+ assert.equal(previewMix(venue,null,0),null);
+ assert.deepEqual(mix.worlds,{golf:'normal'});
+ const render=(allowPreview,lib=library)=>venueSetup({tvs:[],role:'owner',venue,library:lib},{draft:{},savedCount:0,icon:()=>'',host:'example.test',allowPreview});
+ assert.doesNotMatch(render(false),/play-here/);
+ assert.match(render(true),/play-here/);
+ assert.doesNotMatch(render(true,null),/play-here/);
+});
+

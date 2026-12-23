@@ -184,6 +184,36 @@ with tempfile.TemporaryDirectory(prefix='mixxpro-native-') as temp:
                     response = owner.request.post(BASE + '/api/admin/demo-content', headers=headers, data={})
                     assert response.status == 201, response.text()
 
+                    # A real preview should show moving frames on one device and
+                    # use the same read-only feed as the curator, never a TV seat.
+                    expect(page.locator('[data-action="play-here"]')).to_have_count(0)
+                    page.set_viewport_size({'width':390,'height':844})
+                    page.reload()
+                    launch=page.get_by_role('button',name='Play here',exact=True)
+                    expect(launch).to_be_visible()
+                    page.locator('[data-form="pair"] select[name="channelId"]').select_option('bourbon')
+                    with page.expect_response(lambda r:r.url.endswith('/api/admin/environments/preview')) as preview:
+                        launch.click()
+                    assert preview.value.ok
+                    assert preview.value.json()['mix']['worlds']=={'bourbon':'normal'}
+                    moving="document.querySelector('.feed-preview video')?.currentTime > .2 && !document.querySelector('.feed-preview video').paused"
+                    wait(page,moving,timeout=10000)
+                    page.get_by_role('button',name='Close preview').click()
+                    expect(page.locator('dialog.feed-preview')).to_have_count(0)
+                    expect(page.locator('[data-form="pair"] select[name="channelId"]')).to_have_value('bourbon')
+                    page.goto(BASE+'/#watch')
+                    wait(page,moving,timeout=10000)
+                    assert page.locator('.feed-preview video').evaluate('(v)=>v.muted && v.playsInline')
+                    page.locator('.feed-preview video').evaluate('(v)=>{v.dataset.started="yes";v.addEventListener("ended",()=>v.dataset.started="advanced");v.currentTime=v.duration-.15;}')
+                    wait(page,"document.querySelector('.feed-preview video')?.dataset.started==='advanced'",timeout=10000)
+                    wait(page,moving,timeout=10000)
+                    page.keyboard.press('Escape')
+                    expect(page.locator('dialog.feed-preview')).to_have_count(0)
+                    expect(page).to_have_url(BASE+'/')
+                    assert owner.request.get(BASE+'/api/venue', headers=headers).json()['tvs']==[]
+                    passed('Play here and the direct watch link play video, advance to another clip and return to setup without pairing any TVs')
+                    page.set_viewport_size({'width':1440,'height':1120})
+
                     # Preserve an existing venue look while the UI only edits programming.
                     response = owner.request.patch(BASE + '/api/venue', headers=headers, data={'theme':'speakeasy'})
                     assert response.status == 200, response.text()
