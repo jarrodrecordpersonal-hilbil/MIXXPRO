@@ -17,12 +17,25 @@ async function fixture(t,overrides={}){
   await new Promise(resolve=>app.server.listen(0,'127.0.0.1',resolve));
   t.after(()=>app.close());
   const base='http://127.0.0.1:'+app.server.address().port+'/api';
-  const post=(path,body)=>fetch(base+'/watch/'+path,{
-    method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)
+  const post=(path,body,headers={})=>fetch(base+'/watch/'+path,{
+    method:'POST',headers:{'Content-Type':'application/json',...headers},body:JSON.stringify(body)
   });
   const watch=(code=pass,channel,screenCode)=>post('executive',{code,channel,screenCode});
   const screen=()=>post('screen',{});
   const poll=({screenCode,receiver})=>post('screen/poll',{screenCode,receiver});
+  const current=Cookie=>fetch(base+'/watch/screen/current',{headers:Cookie?{Cookie}:{}});
+  const disconnect=Cookie=>post('screen/disconnect',{},{Cookie});
+  async function connect(channel){
+    const display=await (await screen()).json();
+    const sent=await watch(pass,channel,display.screenCode);
+    assert.equal(sent.status,200);
+    assert.equal(sent.headers.get('set-cookie'),null);
+    const delivered=await poll(display);
+    assert.equal(delivered.status,200);
+    const header=delivered.headers.get('set-cookie');
+    assert.ok(header?.startsWith('mixx_display='));
+    return {header,cookie:header.split(';')[0],feed:await delivered.json()};
+  }
   async function checkConfig(enabled){
     const response=await fetch(base+'/config');
     assert.equal(response.status,200);
@@ -37,7 +50,7 @@ async function fixture(t,overrides={}){
     app.db.run('INSERT INTO content(id,title,worlds,duration,provider,asset_id,status,ready,rights_confirmed,rights_until,premium_only,sponsor,created_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)',
       id,'Fixture '+id,JSON.stringify(worlds),60,provider,id,status,ready,rights,until,premium,sponsor,Date.now());
   }
-  return {watch,screen,poll,checkConfig,video,db:app.db,deadline:Date.parse(settings.EXECUTIVE_WATCH_UNTIL)};
+  return {watch,screen,poll,current,disconnect,connect,checkConfig,video,db:app.db,deadline:Date.parse(settings.EXECUTIVE_WATCH_UNTIL)};
 }
 
 function noAccountOrVenueActivity(db){
@@ -71,6 +84,7 @@ test('executive playback returns eligible video URLs without signing in or pairi
     assert.equal(new URL(item.url).origin,'https://media.example.test');
     assert.match(new URL(item.url).pathname,/^\/approved\//);
   }
+  assert.equal(db.get('SELECT COUNT(*) AS n FROM executive_displays').n,0);
   noAccountOrVenueActivity(db);
 });
 
@@ -103,14 +117,76 @@ test('a temporary screen receives its selected channel exactly once without pair
   assert.deepEqual(await (await poll(other)).json(),{status:'waiting'});
   const delivered=await poll(display);
   assert.equal(delivered.status,200);
-  assert.equal(delivered.headers.get('set-cookie'),null);
+  const header=delivered.headers.get('set-cookie');
+  assert.ok(header?.startsWith('mixx_display='));
+  const seconds=Number(header.match(/Max-Age=(\d+)/i)?.[1]);
+  assert.ok(seconds>0&&seconds<=3600);
   const feed=await delivered.json();
   assert.equal(feed.status,'ready');
+  assert.equal(feed.channel,'golf');
+  assert.equal(feed.displayUntil,deadline);
   assert.ok(feed.expiresAt>Date.now()&&feed.expiresAt<=deadline);
   assert.equal(feed.items.length,1);
   assert.match(new URL(feed.items[0].url).pathname,/^\/clubhouse\//);
   assert.equal((await poll(display)).status,400);
   assert.equal((await watch(pass,'general',screenCode)).status,400);
+  noAccountOrVenueActivity(db);
+});
+
+test('only the receiving browser remembers its channel for a fixed 48 hours and gets fresh short-lived media',async t=>{
+  const hour=3600000;
+  const start=Date.now();
+  let stamp=start;
+  t.mock.method(Date,'now',()=>stamp);
+  const {video,current,connect,db}=await fixture(t,{
+    NODE_ENV:'production',APP_ORIGIN:'https://display.example.test',APP_SECRET:'isolated-production-cookie-fixture-only',
+    EXECUTIVE_WATCH_UNTIL:new Date(start+72*hour).toISOString()
+  });
+  video('clubhouse',{worlds:['golf']});
+  video('other');
+  const {cookie,header,feed}=await connect('golf');
+  for(const attribute of ['Path=/api/watch/screen','HttpOnly','SameSite=Strict','Secure','Max-Age=172800']){
+    assert.ok(header.split(/;\s*/).includes(attribute),attribute);
+  }
+  assert.equal(feed.displayUntil,start+48*hour);
+  assert.ok(feed.expiresAt>start&&feed.expiresAt<=start+2*hour);
+  assert.deepEqual(await (await current()).json(),{status:'unpaired'});
+  stamp=start+24*hour;
+  const response=await current(cookie);
+  assert.equal(response.status,200);
+  assert.equal(response.headers.get('set-cookie'),null);
+  const resumed=await response.json();
+  assert.equal(resumed.status,'ready');
+  assert.equal(resumed.channel,'golf');
+  assert.equal(resumed.displayUntil,feed.displayUntil);
+  assert.ok(resumed.expiresAt>stamp&&resumed.expiresAt<=stamp+2*hour);
+  assert.equal(resumed.items.length,1);
+  assert.match(new URL(resumed.items[0].url).pathname,/^\/clubhouse\//);
+  stamp=feed.displayUntil-hour;
+  const last=await (await current(cookie)).json();
+  assert.equal(last.displayUntil,feed.displayUntil);
+  assert.ok(last.expiresAt>stamp&&last.expiresAt<=feed.displayUntil);
+  stamp=feed.displayUntil;
+  assert.deepEqual(await (await current(cookie)).json(),{status:'unpaired'});
+  noAccountOrVenueActivity(db);
+});
+
+test('reopening a display checks rights and disconnecting affects only that browser',async t=>{
+  const {video,current,connect,disconnect,db}=await fixture(t);
+  video('lounge',{worlds:['cigar']});
+  video('clubhouse',{worlds:['golf']});
+  const first=await connect('cigar');
+  const second=await connect('golf');
+  const removed=await disconnect(first.cookie);
+  assert.deepEqual(await removed.json(),{ok:true});
+  const cleared=removed.headers.get('set-cookie');
+  assert.ok(cleared?.startsWith('mixx_display=')&&cleared.includes('Max-Age=0')&&cleared.includes('Path=/api/watch/screen'));
+  assert.deepEqual(await (await current(first.cookie)).json(),{status:'unpaired'});
+  assert.equal((await (await current(second.cookie)).json()).channel,'golf');
+  db.run('UPDATE content SET rights_confirmed=0 WHERE id=?','clubhouse');
+  const denied=await current(second.cookie);
+  assert.equal(denied.status,409);
+  assert.equal((await denied.json()).items,undefined);
   noAccountOrVenueActivity(db);
 });
 
@@ -185,8 +261,9 @@ test('empty programming produces an empty list, and demo playback requires demo 
 
 test('disabled and expired watch windows offer no playback',async t=>{
   for(const options of [{EXECUTIVE_WATCH_HASH:''},{EXECUTIVE_WATCH_UNTIL:new Date(Date.now()-60000).toISOString()}]){
-    const {watch,screen,poll,checkConfig}=await fixture(t,options);
+    const {watch,screen,poll,current,checkConfig}=await fixture(t,options);
     await checkConfig(false);
+    assert.deepEqual(await (await current()).json(),{status:'unpaired'});
     assert.equal((await screen()).status,403);
     assert.equal((await poll({screenCode:'123456',receiver:'fixture'})).status,403);
     const response=await watch();

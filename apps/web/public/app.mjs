@@ -188,7 +188,7 @@ async function enterExecutiveWatch(form){
       if(!feed.sent)throw new Error();
       form.innerHTML=`<div class="watch-sent" role="status">
         <h1 id="watch-heading">Sent to TV</h1>
-        <p>${channel.toUpperCase()} will start on screen <strong>${h(screen.value)}</strong>. You can close this page.</p>
+        <p>${channel.toUpperCase()} will start on screen <strong>${h(screen.value)}</strong>. Reopen <strong>${h(location.host)}/tv</strong> in that browser for up to 48 hours.</p>
         <button type="button" class="watch-play">Done</button>
       </div>`;
       const done=form.querySelector('button');
@@ -242,7 +242,7 @@ function renderWatchLogin(admin=false,screenCode=''){
       ${executive?`<form method="post" data-form="executive" data-watch-login autocomplete="off">
         <h1 id="watch-heading">Watch the feed</h1>
         <div class="watch-instructions" id="tv-guide" hidden>
-          <p>On the other screen, open <strong>${h(location.host)}/tv</strong>. Scan the QR or enter the six digits below.</p>
+          <p>Open <strong>${h(location.host)}/tv</strong> on the TV. Scan the QR or enter its six digits for 48-hour access.</p>
           <a href="/tv" target="_blank" rel="noopener" class="watch-test">Open test screen <span aria-hidden="true">↗</span></a>
         </div>
         <div class="watch-inputs">

@@ -50,6 +50,10 @@
     .expand { gap:.5em; border:1px solid #bcf7df40; background:#0a2c2a; font-weight:550 }
     .expand svg { width:1.1em }
     .notice button { margin-top:1.25em; font-size:.8em }
+    .connected { margin:auto; text-align:center; max-width:36em; }
+    .connected p { margin:.85em auto 1.4em; font-size:clamp(16px,1.75vw,38px); max-width:35ch; color:var(--soft); }
+    .connected .controls { display:flex; gap:.75em; justify-content:center; flex-wrap:wrap; font-size:clamp(17px,1.7vw,35px); }
+    .connected .disconnect { background:transparent; color:white; border:1px solid #92e9cf88; }
     a { text-underline-offset:.25em; text-decoration-color:#9cf7d78a }
     button:focus-visible,a:focus-visible { outline:3px solid #fff; outline-offset:5px }
     @media (max-width:740px) and (orientation:portrait), (max-aspect-ratio:4/5) {
@@ -95,6 +99,14 @@
       </div>
     </section>
     <div class="notice"><p role="status">Getting a screen code…</p><button type="button" hidden>New code</button></div>
+    <section class="connected" hidden>
+      <h1>TV connected</h1>
+      <p role="status"></p>
+      <div class="controls">
+        <button class="resume" type="button">Resume</button>
+        <button class="disconnect" type="button">Disconnect</button>
+      </div>
+    </section>
     <footer>
       <span class="timer" hidden></span>
       <a href="/#watch">Play here instead</a>

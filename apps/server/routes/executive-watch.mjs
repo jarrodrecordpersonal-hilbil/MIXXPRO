@@ -49,8 +49,8 @@ function choose(available,channel){
   return selected;
 }
 
-function playback({config,bunnyUrl},clips,stamp){
-  const expiresAt=Math.min(stamp+2*3600000,Date.parse(config.EXECUTIVE_WATCH_UNTIL),
+function playback({config,bunnyUrl},clips,stamp,displayUntil=Infinity){
+  const expiresAt=Math.min(stamp+2*3600000,displayUntil,Date.parse(config.EXECUTIVE_WATCH_UNTIL),
     ...clips.map(row=>row.rights_until??Infinity));
   const items=clips.map((row,index)=>({
     cacheKey:'clip-'+index,
@@ -72,6 +72,38 @@ function pendingScreens(db,stamp){
 }
 function findScreen(screens,screenCode){
   if(typeof screenCode==='string'&&/^\d{6}$/.test(screenCode))return screens.get(screenCode);
+}
+
+const displayLifetime=48*3600000;
+function displayHash({req,hash}){
+  const match=/(?:^|;\s*)mixx_display=([A-Za-z0-9_-]{43})(?:;|$)/.exec(req.headers.cookie||'');
+  return match?hash(match[1]):null;
+}
+function displayCookie({res,config},value,maxAge){
+  res.setHeader('Set-Cookie',`mixx_display=${value}; Path=/api/watch/screen; HttpOnly; SameSite=Strict; Max-Age=${maxAge}${config.PRODUCTION?'; Secure':''}`);
+}
+function displayFeed(context,channel,stamp,displayUntil){
+  const clips=choose(catalog(context,stamp),channel);
+  if(!clips.length)context.fail(409,'This feed is no longer available.');
+  return {status:'ready',channel,displayUntil,...playback(context,clips,stamp,displayUntil)};
+}
+
+// Refresh only the authorized channel. A refresh never extends the original grant.
+export function currentWatchScreen(context){
+  const {db,config,now,json,res}=context;
+  const stamp=now(),key=displayHash(context);
+  const grant=key&&executiveWatchEnabled(config,stamp)&&
+    db.get('SELECT channel,expires_at FROM executive_displays WHERE token_hash=? AND expires_at>?',key,stamp);
+  if(!grant)return json(res,200,{status:'unpaired'});
+  const displayUntil=Math.min(grant.expires_at,Date.parse(config.EXECUTIVE_WATCH_UNTIL));
+  return json(res,200,displayFeed(context,grant.channel,stamp,displayUntil));
+}
+
+export function disconnectWatchScreen(context){
+  const key=displayHash(context);
+  if(key)context.db.run('DELETE FROM executive_displays WHERE token_hash=?',key);
+  displayCookie(context,'',0);
+  return context.json(context.res,200,{ok:true});
 }
 
 export function openWatchScreen({config,db,ip,rateLimit,fail,now,token,hash,qrSvg,json,res}){
@@ -105,9 +137,15 @@ export function pollWatchScreen(context){
   if(!screen.channel)return json(res,200,{status:'waiting'});
   // Check rights again at delivery. The presenter never receives playback URLs.
   screens.delete(b.screenCode);
-  const clips=choose(catalog(context,stamp),screen.channel);
-  if(!clips.length)fail(409,'This feed is no longer available.');
-  return json(res,200,{status:'ready',...playback(context,clips,stamp)});
+  const displayUntil=Math.min(stamp+displayLifetime,Date.parse(config.EXECUTIVE_WATCH_UNTIL));
+  const feed=displayFeed(context,screen.channel,stamp,displayUntil);
+  const previous=displayHash(context),value=context.token(32);
+  context.transaction(()=>{
+    db.run('DELETE FROM executive_displays WHERE expires_at<=? OR token_hash=?',stamp,previous);
+    db.run('INSERT INTO executive_displays(token_hash,channel,expires_at) VALUES(?,?,?)',hash(value),screen.channel,displayUntil);
+  });
+  displayCookie(context,value,Math.floor((displayUntil-stamp)/1000));
+  return json(res,200,feed);
 }
 
 // A presentation pass authorizes a bounded preview without creating an

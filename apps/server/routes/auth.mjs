@@ -1,4 +1,4 @@
-import {executiveWatch,executiveWatchConfig,openWatchScreen,pollWatchScreen} from './executive-watch.mjs';
+import {executiveWatch,executiveWatchConfig,openWatchScreen,pollWatchScreen,currentWatchScreen,disconnectWatchScreen} from './executive-watch.mjs';
 import {programmingLibrary,screenProgramming} from '../programming.mjs';
 /** Auth API routes. Authorization remains inside every scoped operation. */
 export async function authRoutes(context){
@@ -6,6 +6,8 @@ export async function authRoutes(context){
       if(method==='POST'&&path==='/api/watch/executive')return executiveWatch(context);
       if(method==='POST'&&path==='/api/watch/screen')return openWatchScreen(context);
       if(method==='POST'&&path==='/api/watch/screen/poll')return pollWatchScreen(context);
+      if(method==='GET'&&path==='/api/watch/screen/current')return currentWatchScreen(context);
+      if(method==='POST'&&path==='/api/watch/screen/disconnect')return disconnectWatchScreen(context);
       const googleReady=!!(process.env.GOOGLE_CLIENT_ID&&process.env.GOOGLE_CLIENT_SECRET);
       if(method==='GET'&&path==='/api/ui-version')return json(res,200,{version:uiVersion});
       if(method==='GET'&&path==='/api/health')return json(res,200,{ok:true,version:'0.2.0'});
