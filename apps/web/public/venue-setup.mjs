@@ -52,7 +52,7 @@ function screenIllustration(){
   </svg>`;
 }
 
-export function venueSetup({tvs,role,venue,library,schedules}, {host, draft, savedCount, icon}) {
+export function venueSetup({tvs,role,venue,library,schedules}, {host, draft, savedCount, icon, allowPreview=false}) {
   const channels = startingChannels(library,venue.mix,savedCount);
   const scanned = draft.scanned && draft.code === draft.scanned;
   const selected = channels.find(c => c.id === draft.channelId) || channels[0];
@@ -67,7 +67,7 @@ export function venueSetup({tvs,role,venue,library,schedules}, {host, draft, sav
     </header>
     <div class="setup-panel">
       <div class="setup-guide">
-        ${screenIllustration()}
+        ${allowPreview && channels.length ? `<button type="button" class="feed-launch" data-action="play-here">${screenIllustration()}<span>Play here</span></button>` : screenIllustration()}
         <div><p>${scanned?'TV code scanned':'On your TV, open'}</p>
           ${scanned?'<strong>Confirm this TV</strong>':`<a href="/player/" target="_blank" rel="noopener">${h(host)}/player/ ${icon('arrow')}</a>`}
           <small>${scanned?'Check that the six digits match your TV.':'Scan the QR code or enter the six digits below.'}</small>
@@ -95,4 +95,116 @@ export function venueSetup({tvs,role,venue,library,schedules}, {host, draft, sav
       </div>
     </div>
   </section>`;
+}
+
+/** Same starting choice as Connect & play. Never preview an empty channel. */
+export function previewMix(venue,library,savedCount,channelId) {
+  const choices=startingChannels(library,venue.mix,savedCount);
+  const channel=choices.find(c=>c.id===channelId)||choices[0];
+  if(!channel)return null;
+  if(!channel.id)return venue.mix;
+  return {mode:'single',worlds:{[channel.id]:'normal'},subcategories:{},minutes:180,seed:1};
+}
+
+// The existing admin preview returns the licensed rotation without creating
+// a TV, scheduling a program, or counting any impressions or playback.
+export async function playHere(api,venueId,mix) {
+  if(document.querySelector('dialog[open]'))return;
+  const dialog=document.createElement('dialog');
+  dialog.className='feed-preview';
+  dialog.setAttribute('role','dialog');
+  dialog.setAttribute('aria-label','MIXXWAVE feed preview');
+  dialog.innerHTML=`<video controls playsinline muted preload="auto" aria-label="Channel video"></video>
+    <div class="feed-brand">MIXX<span>WAVE</span><small>Preview</small></div>
+    <button class="feed-close" type="button" aria-label="Close preview" autofocus>×</button>
+    <div class="feed-message"><span role="status">Opening your feed…</span>
+      <button type="button" hidden>Play</button></div>`;
+  const video=dialog.querySelector('video'),overlay=dialog.querySelector('.feed-message');
+  const action=overlay.querySelector('button'),status=overlay.querySelector('span');
+  const request=new AbortController();
+  let timer,expiry,attempt=0;
+  function stop(){
+    attempt++;
+    clearTimeout(timer);
+    clearTimeout(expiry);
+    request.abort();
+    video.onended=video.onerror=video.onplaying=video.onwaiting=null;
+    video.pause();
+    video.removeAttribute('src');
+    video.load();
+  }
+  dialog.querySelector('.feed-close').onclick=()=>dialog.close();
+  dialog.onclose=()=>{
+    stop();
+    dialog.remove();
+    if(location.hash==='#watch')history.replaceState(history.state,'',location.pathname+location.search);
+  };
+  document.body.append(dialog);
+  dialog.showModal();
+  function message(label,button,handler){
+    status.textContent=label;
+    action.hidden=!button;
+    action.textContent=button||'';
+    action.onclick=handler||null;
+    overlay.hidden=false;
+  }
+  function failed(label){
+    stop();
+    message(label,'Try again',()=>{
+      dialog.addEventListener('close',()=>playHere(api,venueId,mix),{once:true});
+      dialog.close();
+    });
+  }
+  if(!mix){
+    message('No videos are ready for this venue. Choose another venue or publish a video.');
+    return;
+  }
+  try{
+    const feed=await api('/admin/environments/preview',{
+      name:'MIXXWAVE preview',venueId,mix,playbackMode:'full',showQr:false,showVenuePromotions:false
+    },'POST',{signal:request.signal});
+    if(!dialog.open)return;
+    const items=feed.items.filter(item=>item.url&&!item.venueCreativeId);
+    if(!items.length){message('No playable videos in this channel. Choose another channel.');return;}
+    const remaining=feed.expiresAt-Date.now();
+    if(remaining<=0)return failed('The preview expired.');
+    expiry=setTimeout(()=>failed('The preview expired.'),remaining);
+    const unavailable=new Set();
+    function next(index){
+      if(!dialog.open)return;
+      clearTimeout(timer);
+      const id=++attempt;
+      let n=0;
+      while(n<items.length&&unavailable.has(items[index].cacheKey)){
+        index=(index+1)%items.length;n++;
+      }
+      if(n===items.length)return failed('The videos could not load. Check your connection.');
+      const item=items[index];
+      const active=()=>id===attempt&&dialog.open;
+      const advance=()=>{if(active())next((index+1)%items.length);};
+      const skip=()=>{if(active()){unavailable.add(item.cacheKey);advance();}};
+      const guard=()=>{clearTimeout(timer);timer=setTimeout(skip,12000);};
+      const play=()=>{
+        if(!active())return;
+        message('Opening your feed…');
+        guard();
+        video.play().catch(error=>{
+          if(!active())return;
+          if(error.name!=='NotAllowedError')return skip();
+          clearTimeout(timer);
+          message('Tap to start the feed.','Play',play);
+        });
+      };
+      video.onplaying=()=>{if(active()){clearTimeout(timer);overlay.hidden=true;}};
+      video.onwaiting=()=>{if(active()&&!video.paused)guard();};
+      video.onerror=skip;
+      video.onended=advance;
+      video.src=item.url;
+      play();
+    }
+    video.muted=true;
+    next(0);
+  }catch(error){
+    if(dialog.open)failed(error.status===401?'Sign in again to preview this feed.':'Unable to open this feed.');
+  }
 }
