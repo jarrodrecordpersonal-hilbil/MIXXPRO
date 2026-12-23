@@ -27,9 +27,9 @@ def pilot_checks(page, context, base, database, out, passed):
     # Empty channels explain their availability without offering a dead selection.
     empty_channels = page.locator('[data-action="world"]')
     assert empty_channels.count() > 0
-    for channel in empty_channels.all():
-        expect(channel).to_be_disabled()
-        expect(channel).to_contain_text('No videos available')
+    for empty_channel in empty_channels.all():
+        expect(empty_channel).to_be_disabled()
+        expect(empty_channel).to_contain_text('No videos available')
     expect(page.locator('[data-action="world"][data-id="bourbon"]')).to_have_attribute('aria-pressed','false')
     expect(page.locator('[data-action="apply-mix"]')).to_contain_text('Save & add screen')
     expect(page.locator('[data-action="apply-mix"]')).to_be_disabled()
