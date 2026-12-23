@@ -75,26 +75,36 @@ def watch_sign_in(browser, venue_email, venue_id, moving, executive_code):
         page.goto(BASE + '/#watch')
         gate = page.locator('form[data-form="executive"]')
         code = gate.get_by_label('Executive code', exact=True)
+        channel = gate.locator('select[name="channel"]')
         play = gate.get_by_role('button', name='Play feed', exact=True)
         admin = page.get_by_role('button', name='Admin sign in', exact=True)
         expect(code).to_be_visible()
         expect(code).to_have_attribute('name', 'code')
         expect(code).to_have_value('')
+        expect(channel).to_have_value('general')
+        expect(channel.locator('option')).to_have_count(3)
         expect(page.locator('form[data-form="auth"], [data-form="pair"], .feed-preview')).to_have_count(0)
         for width, height in ((320, 568), (390, 844)):
             page.set_viewport_size({'width': width, 'height': height})
             assert page.evaluate('document.documentElement.scrollWidth <= innerWidth'), width
-            for control in (code, play, admin):
+            for control in (code, channel, play, admin):
                 expect(control).to_be_in_viewport(ratio=1)
-        code.fill(executive_code)
-        play.click()
-        wait(page, moving, timeout=15000)
-        assert phone.request.get(BASE + '/api/session').status == 401
-        page.get_by_role('button', name='Close preview', exact=True).click()
-        expect(page.locator('dialog.feed-preview')).to_have_count(0)
-        expect(page).to_have_url(BASE + '/#watch')
-        expect(code).to_be_visible()
-        expect(code).to_have_value('')
+        expect(channel.locator('option[value="golf"]')).to_have_text('Golf')
+        for choice in ('general', 'cigar', 'golf'):
+            channel.select_option(value=choice)
+            expect(channel).to_have_value(choice)
+            code.fill(executive_code)
+            with page.expect_response('**/api/watch/executive') as feed:
+                play.click()
+            assert feed.value.ok and feed.value.request.post_data_json.get('channel') == choice
+            wait(page, moving, timeout=15000)
+            assert phone.request.get(BASE + '/api/session').status == 401
+            page.get_by_role('button', name='Close preview', exact=True).click()
+            expect(page.locator('dialog.feed-preview')).to_have_count(0)
+            expect(page).to_have_url(BASE + '/#watch')
+            expect(code).to_be_visible()
+            expect(code).to_have_value('')
+        passed('Executive playback starts for General, Cigar lounge and Golf')
         assert phone.request.get(BASE + '/api/session').status == 401
         page.remove_listener('request', record_admin_request)
         assert not admin_requests

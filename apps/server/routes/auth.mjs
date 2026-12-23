@@ -1,4 +1,4 @@
-import {executiveWatch,executiveWatchEnabled} from './executive-watch.mjs';
+import {executiveWatch,executiveWatchConfig} from './executive-watch.mjs';
 import {programmingLibrary,screenProgramming} from '../programming.mjs';
 /** Auth API routes. Authorization remains inside every scoped operation. */
 export async function authRoutes(context){
@@ -7,7 +7,7 @@ export async function authRoutes(context){
       const googleReady=!!(process.env.GOOGLE_CLIENT_ID&&process.env.GOOGLE_CLIENT_SECRET);
       if(method==='GET'&&path==='/api/ui-version')return json(res,200,{version:uiVersion});
       if(method==='GET'&&path==='/api/health')return json(res,200,{ok:true,version:'0.2.0'});
-      if(method==='GET'&&path==='/api/config')return json(res,200,{executiveWatch:executiveWatchEnabled(config,now()),worlds:WORLDS,themes:THEMES,demo:config.DEMO_MODE,signups:config.SIGNUPS_ENABLED,googleReady,mediaReady:!!(config.BUNNY_CDN_HOST&&config.BUNNY_TOKEN_KEY),commerceReady:!!config.COMMERCE_URL,commissionConfigured:config.COMMISSION_BPS>0});
+      if(method==='GET'&&path==='/api/config')return json(res,200,{...executiveWatchConfig(context),worlds:WORLDS,themes:THEMES,demo:config.DEMO_MODE,signups:config.SIGNUPS_ENABLED,googleReady,mediaReady:!!(config.BUNNY_CDN_HOST&&config.BUNNY_TOKEN_KEY),commerceReady:!!config.COMMERCE_URL,commissionConfigured:config.COMMISSION_BPS>0});
       if(method==='GET'&&path==='/api/auth/google'){
         if(!googleReady)fail(503,'Google sign-in is not configured yet.');
         rateLimit(db,`google-start:${ip}`,30,900000);

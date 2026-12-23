@@ -165,11 +165,11 @@ dialog.feed-preview::backdrop { background:#050808; }
 .watch-entry h1 { font-size:28px; letter-spacing:-.9px; font-weight:730; margin:0; line-height:1.18; }
 .watch-entry p { font-size:16px; margin:6px 0 25px; color:#536361; line-height:1.45; }
 .watch-entry label { display:block; margin:17px 0 6px; font-weight:650; font-size:15px; color:#243837; line-height:1.45; }
-.watch-entry input {
+.watch-entry input,.watch-entry select {
   width:100%; min-width:0; margin:0; font-family:inherit; font-size:17px; line-height:1.4;
   min-height:52px; padding:12px 14px; border:1px solid #aabdb9; border-radius:11px; color:#142524; background:white;
 }
-.watch-entry input:focus,.watch-entry button:focus-visible { outline:3px solid #20ae8352; border-color:#077651; outline-offset:2px; }
+.watch-entry input:focus,.watch-entry select:focus,.watch-entry button:focus-visible { outline:3px solid #20ae8352; border-color:#077651; outline-offset:2px; }
 .watch-entry .watch-password { position:relative; }
 .watch-entry .watch-password input { padding-right:76px; }
 .watch-password button {
@@ -213,7 +213,8 @@ dialog.feed-preview::backdrop { background:#050808; }
   min-height:60px; font-size:25px; font-weight:600; letter-spacing:.28em;
   text-align:center; font-variant-numeric:tabular-nums;
 }
-.watch-entry [data-form="executive"] label { margin-top:24px; }
+.watch-entry [data-form="executive"] label { margin-top:17px; }
+.watch-entry #watch-channel { cursor:pointer; font-weight:550; }
 .watch-entry [data-form="executive"] .watch-play { margin-top:18px; }
 .watch-entry .watch-switch {
   display:block; min-height:44px; padding:8px 14px; margin:10px auto 0;
@@ -224,5 +225,6 @@ dialog.feed-preview::backdrop { background:#050808; }
 @media(max-height:650px),(max-width:360px) {
   .watch-entry form:has(.watch-switch) { padding-bottom:10px; }
   .watch-entry .watch-switch { margin-top:5px; }
-  .watch-entry [data-form="executive"] label { margin-top:16px; }
+  .watch-entry [data-form="executive"] label { margin-top:12px; }
+  .watch-entry #watch-code { min-height:52px; padding-block:7px; }
 }

@@ -17,8 +17,8 @@ async function fixture(t,overrides={}){
   await new Promise(resolve=>app.server.listen(0,'127.0.0.1',resolve));
   t.after(()=>app.close());
   const base='http://127.0.0.1:'+app.server.address().port+'/api';
-  const watch=(code=pass)=>fetch(base+'/watch/executive',{
-    method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({code})
+  const watch=(code=pass,channel)=>fetch(base+'/watch/executive',{
+    method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({code,channel})
   });
   async function checkConfig(enabled){
     const response=await fetch(base+'/config');
@@ -28,10 +28,11 @@ async function fixture(t,overrides={}){
     for(const privateValue of [pass,digest,settings.BUNNY_TOKEN_KEY]){
       assert.equal(JSON.stringify(config).includes(privateValue),false);
     }
+    return config.executiveChannels;
   }
-  function video(id,{provider='bunny',status='published',ready=1,rights=1,until=null,premium=0,sponsor=0}={}){
+  function video(id,{worlds=['bourbon'],provider='bunny',status='published',ready=1,rights=1,until=null,premium=0,sponsor=0}={}){
     app.db.run('INSERT INTO content(id,title,worlds,duration,provider,asset_id,status,ready,rights_confirmed,rights_until,premium_only,sponsor,created_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)',
-      id,'Fixture '+id,'["bourbon"]',60,provider,id,status,ready,rights,until,premium,sponsor,Date.now());
+      id,'Fixture '+id,JSON.stringify(worlds),60,provider,id,status,ready,rights,until,premium,sponsor,Date.now());
   }
   return {watch,checkConfig,video,db:app.db,deadline:Date.parse(settings.EXECUTIVE_WATCH_UNTIL)};
 }
@@ -64,6 +65,47 @@ test('executive playback returns eligible video URLs without signing in or pairi
   for(const table of ['users','sessions','venues','pairings','tvs','commands']){
     assert.equal(db.get('SELECT COUNT(*) AS n FROM '+table).n,0,table);
   }
+});
+
+test('general is the default, cigar returns a dedicated playlist and golf returns one film',async t=>{
+  const {watch,video,checkConfig}=await fixture(t);
+  assert.deepEqual(await checkConfig(true),{general:false,cigar:false,golf:false});
+  video('ordinary');
+  assert.deepEqual(await checkConfig(true),{general:true,cigar:false,golf:false});
+  video('cigar-a',{worlds:['cigar']});
+  video('cigar-b',{worlds:['cigar']});
+  video('golf-a',{worlds:['golf']});
+  video('golf-b',{worlds:['golf']});
+  video('premium',{worlds:['golf','cigar'],premium:1});
+  video('sponsor',{worlds:['golf','cigar'],sponsor:1});
+  assert.deepEqual(await checkConfig(true),{general:true,cigar:true,golf:true});
+  async function assets(channel){
+    const response=await watch(pass,channel);
+    assert.equal(response.status,200);
+    return (await response.json()).items.map(item=>new URL(item.url).pathname.split('/')[1]);
+  }
+  for(const channel of [undefined,'general']){
+    const items=await assets(channel);
+    assert.ok(items.includes('ordinary'));
+    assert.ok(items.every(id=>['ordinary','cigar-a','cigar-b','golf-a','golf-b'].includes(id)));
+  }
+  assert.deepEqual(new Set(await assets('cigar')),new Set(['cigar-a','cigar-b']));
+  const golf=await assets('golf');
+  assert.equal(golf.length,1);
+  assert.ok(['golf-a','golf-b'].includes(golf[0]));
+});
+
+test('unavailable channels never fall back to other programming and unknown choices are rejected',async t=>{
+  const {watch,video}=await fixture(t);
+  video('ordinary');
+  video('unapproved',{worlds:['golf'],rights:0});
+  video('expired',{worlds:['cigar'],until:Date.now()-1000});
+  for(const channel of ['cigar','golf']){
+    const response=await watch(pass,channel);
+    assert.equal(response.status,200);
+    assert.deepEqual((await response.json()).items,[]);
+  }
+  assert.equal((await watch(pass,'unknown')).status,400);
 });
 
 test('empty programming produces an empty list, and demo playback requires demo mode',async t=>{

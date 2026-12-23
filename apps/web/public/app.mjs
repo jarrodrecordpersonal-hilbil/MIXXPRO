@@ -104,18 +104,20 @@ function brandPage(){const b=S.brands;if(!b)return header('What your campaign ac
 async function enterExecutiveWatch(form){
   if(S.busy)return;
   const submit=form.querySelector('button[type=submit]'),input=form.elements.code;
+  const channel=form.elements.channel;
   const error=form.querySelector('.form-error'),label=submit.querySelector('span');
   S.busy=true;
   submit.disabled=true;
+  channel.disabled=true;
   input.readOnly=true;
   error.textContent='';
   label.textContent='Opening feed…';
   try{
-    const feed=await api('/watch/executive',{code:input.value});
+    const feed=await api('/watch/executive',{code:input.value,channel:channel.value});
     if(!form.isConnected||location.hash!=='#watch')return;
     input.value='';
     if(!feed.items?.length){
-      error.textContent='No videos are available yet. Please check with the presenter.';
+      error.textContent=channel.value==='general'?'No videos are available yet. Please check with the presenter.':'This channel is unavailable. Choose General and try again.';
       return;
     }
     await playExecutiveFeed(feed);
@@ -127,6 +129,7 @@ async function enterExecutiveWatch(form){
     input.focus();
   }finally{
     input.readOnly=false;
+    channel.disabled=false;
     S.busy=false;
     submit.disabled=false;
     label.textContent='Play feed';
@@ -135,6 +138,10 @@ async function enterExecutiveWatch(form){
 
 function renderWatchLogin(admin=false){
   const executive=S.config?.executiveWatch&&!admin;
+  const ready=S.config?.executiveChannels||{};
+  const option=(id,name)=>ready[id]===false
+    ?`<option value="${id}" disabled>${name} · Coming soon</option>`
+    :`<option value="${id}">${name}</option>`;
   S.auth='login';
   const ribbon=Array.from({length:22},(_,i)=>
     `<path d="M-8 ${75+i*2.3} C 108 ${104-i*4.5} 142 ${25+i*5} 230 ${54+i*2.9} S 342 ${100-i*5.4} 452 ${33+i*2}" opacity="${.23+.024*i}"/>`
@@ -152,8 +159,12 @@ function renderWatchLogin(admin=false){
         <h1 id="watch-heading">Watch the feed</h1>
         <label for="watch-code">Executive code</label>
         <input id="watch-code" name="code" type="password" inputmode="text" autocapitalize="characters" autocorrect="off" autocomplete="one-time-code" spellcheck="false" maxlength="32" required enterkeyhint="go">
+        <label for="watch-channel">Channel</label>
+        <select id="watch-channel" name="channel">
+          ${option('general','General')}${option('cigar','Cigar lounge')}${option('golf','Golf')}
+        </select>
         <div class="form-error" role="alert"></div>
-        <button type="submit" class="watch-play">${icon('play')}<span>Play feed</span></button>
+        <button type="submit" class="watch-play" ${ready.general===false?'disabled':''}>${icon('play')}<span>${ready.general===false?'No videos available':'Play feed'}</span></button>
         <button type="button" class="watch-switch">Admin sign in</button>
       </form>`:`<form method="post" id="auth-form" data-form="auth" data-watch-login>
         <h1 id="watch-heading">Watch the feed</h1>
