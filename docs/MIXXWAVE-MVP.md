@@ -33,9 +33,9 @@ Open `https://mixxwave.com/#watch` while signed out. Enter the executive code an
 
 | Channel | Programming |
 | --- | --- |
-| General | The default loop includes up to eight approved clips, with bourbon first. |
-| Cigar lounge | Up to eight approved clips in the Cigar category play on repeat. |
-| Golf | The newest approved Golf video repeats for clubhouses and simulator venues. |
+| GOLF | The newest approved Golf video repeats for clubhouses and simulator venues. |
+| CIGAR | Up to eight approved clips in the Cigar category play on repeat. |
+| GENERAL | The default loop includes up to eight approved clips, with bourbon first. |
 
 Only published, ready, rights-cleared standard videos qualify. Sponsored and premium clips are excluded. Channels without eligible content show **Coming soon**. Publish a qualifying video in the matching category and reload the watch page to enable that choice.
 
