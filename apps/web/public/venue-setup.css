@@ -107,3 +107,11 @@
     .setup-guide .setup-tv { margin:0 12px 0 0; }
   }
 }
+
+/* Keep a long venue name from widening the phone layout and shifting TV targets. */
+.screen-console .console-heading>div:first-child { min-width:0; max-width:100%; }
+.screen-console .console-heading p { overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }
+.screen-console .console-heading .actions { flex-shrink:0; }
+@media(max-width:650px) {
+  .screen-option { scroll-margin-block:12px 170px; }
+}
