@@ -7,7 +7,13 @@ export async function playerRoutes(context){
   const {req,res,path,method,url,ip,b,raw,db,config,json,audit,transaction,readSession,requireSession,access,admin,device,getVenue,schedulesFor,tvRows,issueSession,createVenue,enqueue,summarize,effective,manifest,billing,id,now,types,DEFAULT_MIX,parse,escape,token,hash,mac,equal,passwordHash,verifyPassword,verifyHook,rateLimit,fail,text,integer,choice,mixDefinition,WORLDS,THEMES,hardwareEligible,commission,bunnyUrl,bunnyList,bunnyVideo,r2UploadUrl,destinationUrl,qrSvg}=context;
       if(method==='POST'&&path==='/api/player/pair'){
         rateLimit(db,`pair-create:${ip}`,20,3600000);const pairing=id(),poll=token(32),credential=token(32);
-        let code;do{code=String(crypto.getRandomValues(new Uint32Array(1))[0]%1000000).padStart(6,'0');}while(db.get('SELECT id FROM pairings WHERE code=?',code));
+        let code;
+        do{
+          const max=1000000,range=0x100000000,limit=Math.floor(range/max)*max;
+          let value;
+          do{value=crypto.getRandomValues(new Uint32Array(1))[0];}while(value>=limit);
+          code=String(value%max).padStart(6,'0');
+        }while(db.get('SELECT id FROM pairings WHERE code=?',code));
         db.run('DELETE FROM pairings WHERE expires_at<? AND claimed_at IS NULL',now());
         const expiresAt=now()+600000;
         db.run('INSERT INTO pairings(id,code,poll_hash,device_token_hash,expires_at) VALUES(?,?,?,?,?)',pairing,code,hash(poll),hash(credential),expiresAt);
